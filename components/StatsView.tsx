@@ -71,7 +71,7 @@ export function StatsView() {
       kicker: 'Your Listening Pulse',
       headline: `${stats.totalMinutes} minutes`,
       body: `Across ${stats.totalPlays} plays and ${stats.uniqueTracks} tracks. Your peak listening hour is ${stats.peakHourLabel}.`,
-      gradient: 'from-[#1E1B4B] via-[#312E81] to-[#09090D]',
+      gradient: 'bg-[#18181B]',
       artwork: topSong?.track.thumbnail ?? '',
     },
     {
@@ -81,7 +81,7 @@ export function StatsView() {
       body: topArtist
         ? `${topArtist.playCount} plays · ${topArtist.minutes} min (${topArtist.sharePct}% of your rotation).`
         : 'Play a few tracks to unlock your top artist highlight.',
-      gradient: 'from-[#4C0519] via-[#881337] to-[#09090D]',
+      gradient: 'bg-[#18181B]',
       artwork: topArtist?.thumbnail ?? '',
     },
     {
@@ -91,7 +91,7 @@ export function StatsView() {
       body: topSong
         ? `${topSong.track.artist} · Replayed ${topSong.playCount} times (${topSong.minutes} min).`
         : 'Hit play on your favorite songs to crown your anthem.',
-      gradient: 'from-[#064E3B] via-[#0F766E] to-[#09090D]',
+      gradient: 'bg-[#18181B]',
       artwork: topSong?.track.thumbnail ?? '',
     },
     {
@@ -99,7 +99,7 @@ export function StatsView() {
       kicker: 'Sound Identity',
       headline: stats.listeningPersona.title,
       body: stats.listeningPersona.description,
-      gradient: 'from-[#3B0764] via-[#581C87] to-[#09090D]',
+      gradient: 'bg-[#18181B]',
       artwork: topSong?.track.thumbnail ?? '',
     },
   ];
@@ -522,7 +522,7 @@ export function StatsView() {
             aria-modal="true"
             aria-label="RMusic Listening Recap Story"
             data-testid="recap-story-modal"
-            className="fixed inset-0 z-[80] bg-black/90 backdrop-blur-xl flex items-center justify-center p-4"
+            className="fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4"
           >
             <motion.div
               key={`slide-${recapSlide}`}
@@ -531,7 +531,7 @@ export function StatsView() {
               exit={{ scale: 0.96, opacity: 0.5 }}
               transition={{ duration: 0.24 }}
               className={cn(
-                'relative w-full max-w-sm aspect-[9/16] max-h-[84vh] rounded-[32px] overflow-hidden text-white p-6 flex flex-col justify-between shadow-2xl border border-white/15 bg-gradient-to-b',
+                'relative w-full max-w-sm aspect-[9/16] max-h-[84vh] rounded-[32px] overflow-hidden text-white p-6 flex flex-col justify-between shadow-2xl border border-white/15',
                 recapSlides[recapSlide].gradient
               )}
             >

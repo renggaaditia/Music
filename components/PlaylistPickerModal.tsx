@@ -33,11 +33,11 @@ export function PlaylistPickerModal() {
       aria-modal="true"
       aria-label="Add to Playlist"
       onClick={() => openPlaylistPicker(null)}
-      className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl liquid-glass-elevated p-5 space-y-4"
+        className="w-full max-w-md rounded-3xl bg-[#1C1C21] border border-white/10 p-5 space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

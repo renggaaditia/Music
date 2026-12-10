@@ -125,12 +125,6 @@ export type LyricsAnimationStyle =
 
 export type LyricsTextPosition = 'LEFT' | 'CENTER' | 'RIGHT';
 
-export type BackgroundPopupMode =
-  | 'off'
-  | 'document-pip'
-  | 'video-pip'
-  | 'floating-overlay';
-
 export interface PlayerSettings {
   theme: ThemeMode;
   pureBlack: boolean;

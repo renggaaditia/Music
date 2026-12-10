@@ -129,7 +129,7 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   dynamicColor: false,
   accentPreset: 'rmusic',
   dockStyle: 'default',
-  playerBackgroundStyle: 'GRADIENT',
+  playerBackgroundStyle: 'SOLID',
   sliderStyle: 'SLIM',
   playerControlsStyle: 'CLASSIC',
   aodClockStyle: 'BOLD',
@@ -139,12 +139,12 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   equalizerBands: [0, 0, 0, 0, 0],
   bassBoostEnabled: false,
   thumbnailCornerRadius: 8,
-  swipeToChangeTrack: true,
+  swipeToChangeTrack: false,
   lyricsAnimationStyle: 'APPLE',
   lyricsTextPosition: 'CENTER',
   lyricsFontSize: 24,
   lyricsLineSpacing: 1.35,
-  lyricsProgressiveBlur: true,
+  lyricsProgressiveBlur: false,
   lyricsNeutralColor: false,
   lyricsClickToSeek: true,
   lyricsAutoScroll: true,
@@ -160,6 +160,49 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   autoSkipOnError: true,
   ytCookie: '',
 };
+
+/**
+ * RMusic runs on one fixed configuration. Only the settings left in the
+ * Settings screen (equalizer, sleep-timer-related audio, hide video songs,
+ * auto-skip on error, automix radio) and the account cookie may change.
+ * Everything else is locked to these values, even if an old backup or
+ * saved state says otherwise.
+ */
+export const LOCKED_SETTINGS = {
+  theme: 'dark',
+  pureBlack: false,
+  dynamicColor: false,
+  accentPreset: 'rmusic',
+  dockStyle: 'default',
+  playerBackgroundStyle: 'SOLID',
+  sliderStyle: 'SLIM',
+  playerControlsStyle: 'CLASSIC',
+  aodClockStyle: 'BOLD',
+  aodArtworkShape: 'SQUIRCLE',
+  aodBackgroundStyle: 'PURE_BLACK',
+  thumbnailCornerRadius: 8,
+  swipeToChangeTrack: false,
+  lyricsAnimationStyle: 'APPLE',
+  lyricsTextPosition: 'CENTER',
+  lyricsFontSize: 24,
+  lyricsLineSpacing: 1.35,
+  lyricsProgressiveBlur: false,
+  lyricsNeutralColor: false,
+  lyricsClickToSeek: true,
+  lyricsAutoScroll: true,
+  lyricsGlobalOffsetMs: 0,
+  region: 'ID',
+  backgroundPlay: true,
+  autoPopoutIsland: false,
+  playbackRate: 1,
+  seekDurationSeconds: 10,
+  keepPausedOnSongChange: false,
+} as const satisfies Partial<PlayerSettings>;
+
+/** Applies the fixed configuration on top of any stored settings. */
+export function lockSettings(settings: PlayerSettings): PlayerSettings {
+  return { ...settings, ...LOCKED_SETTINGS };
+}
 
 export function createInitialSeedState(): {
   history: PlayEvent[];

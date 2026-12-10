@@ -421,7 +421,7 @@ export function LyricsSettingsPreview({
       className="relative rounded-[22px] overflow-hidden border border-black/[0.08] dark:border-white/[0.10] h-[196px] flex flex-col"
       style={{
         background:
-          'linear-gradient(155deg, color-mix(in srgb, var(--m3-primary) 22%, var(--m3-surface)) 0%, var(--m3-surface) 78%)',
+          'var(--m3-surface)',
       }}
     >
       <div className="flex items-center justify-between px-4 pt-3 pb-1 shrink-0">

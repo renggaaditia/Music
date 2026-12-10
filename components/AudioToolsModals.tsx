@@ -94,7 +94,7 @@ export function EqualizerSheet({
           aria-modal="true"
           aria-label="Audio Equalizer"
           data-testid="equalizer-sheet"
-          className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5"
+          className="fixed inset-0 z-[75] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-5"
           onClick={onClose}
         >
           <motion.div
@@ -314,7 +314,7 @@ export function SleepTimerSheet({
           aria-modal="true"
           aria-label="Sleep Timer"
           data-testid="sleep-timer-sheet"
-          className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5"
+          className="fixed inset-0 z-[75] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-5"
           onClick={onClose}
         >
           <motion.div

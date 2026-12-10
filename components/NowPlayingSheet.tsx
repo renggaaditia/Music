@@ -1,38 +1,20 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   Clock,
-  Gauge,
-  Disc3,
-  Heart,
-  ListMusic,
-  ListPlus,
   Loader2,
   MessageSquareQuote,
   MoonStar,
-  Pause,
-  PictureInPicture2,
-  Play,
   Radio,
-  Repeat,
-  Repeat1,
-  RotateCcw,
-  RotateCw,
   Search,
   Share2,
-  Shuffle,
-  SkipBack,
-  SkipForward,
   Sliders,
   Trash2,
   Video,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { AodPlayerOverlay } from './AodPlayerOverlay';
@@ -40,7 +22,6 @@ import { ArtworkImage } from './ArtworkImage';
 import { EqualizerSheet, SleepTimerSheet } from './AudioToolsModals';
 import { LyricsShareModal } from './LyricsShareModal';
 import { useMusic } from './MusicProvider';
-import { PlayerBackground } from './PlayerBackground';
 import { PlayerSlider } from './PlayerSlider';
 import { SyncedLyricsView } from './SyncedLyricsView';
 import { formatDuration } from '@/lib/metrolist/lyrics';
@@ -63,7 +44,6 @@ import {
   RmShuffle,
 } from './RmIcons';
 
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 export function NowPlayingSheet() {
   const {
@@ -76,15 +56,11 @@ export function NowPlayingSheet() {
     isBuffering,
     currentTime,
     duration,
-    volume,
-    isMuted,
     queueState,
     togglePlayPause,
     nextTrack,
     prevTrack,
     seekTo,
-    setVolume,
-    toggleMute,
     toggleShuffle,
     cycleRepeat,
     isLiked,
@@ -102,8 +78,6 @@ export function NowPlayingSheet() {
     updateSettings,
     showVideoStage,
     setShowVideoStage,
-    popupMode,
-    toggleBackgroundPopup,
   } = useMusic();
 
   const [aodOpen, setAodOpen] = useState(false);
@@ -112,6 +86,7 @@ export function NowPlayingSheet() {
   const [sleepSheetOpen, setSleepSheetOpen] = useState(false);
   const [queueFilter, setQueueFilter] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
   const toolsWrapRef = useRef<HTMLDivElement | null>(null);
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -140,17 +115,11 @@ export function NowPlayingSheet() {
     };
   }, [toolsOpen]);
   const artColors = useArtworkColor(currentTrack?.thumbnail);
-  const [pressedControl, setPressedControl] = useState<'prev' | 'play' | 'next' | null>(
-    null
-  );
 
   if (!currentTrack) return null;
 
   const liked = isLiked(currentTrack.videoId);
   const remainingSec = Math.max(0, duration - currentTime);
-  const seekStep = settings.seekDurationSeconds || 10;
-  const artRadiusPx = settings.thumbnailCornerRadius ?? 24;
-  const useExpressiveControls = settings.playerControlsStyle !== 'CLASSIC';
 
   return (
     <AnimatePresence>
@@ -171,7 +140,7 @@ export function NowPlayingSheet() {
             aria-hidden="true"
             className="absolute inset-0 transition-[background] duration-700"
             style={{
-              background: `linear-gradient(180deg, ${artColors.c1} 0%, ${artColors.c1} 44%, ${artColors.c2} 100%)`,
+              background: artColors.c1,
             }}
           />
 
@@ -220,31 +189,30 @@ export function NowPlayingSheet() {
           {/* Main Sheet Content */}
           <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col text-white">
             {nowPlayingTab === 'player' && (
-              <div className={cn('w-full max-w-md mx-auto flex flex-col min-w-0', !showVideoStage && 'my-auto')}>
+              <motion.div
+                key="player-pane"
+                initial={reduceMotion ? false : { x: '-30%', opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ type: 'tween', ease: [0.2, 0.8, 0.2, 1], duration: 0.24 }}
+                className={cn('w-full max-w-md mx-auto flex flex-col min-w-0', !showVideoStage && 'my-auto')}
+              >
                 {/* In video mode the YouTube player (positioned by the page shell) sits in this space */}
                 {showVideoStage && <div aria-hidden="true" className="w-full aspect-video mt-4" />}
 
-                {/* Cover, with swipe left/right to change track */}
+                {/* Cover: swipe right-to-left opens the lyrics (tracks change only with next/prev) */}
                 {!showVideoStage && (
                 <motion.div
-                  drag={settings.swipeToChangeTrack ? 'x' : false}
+                  drag="x"
                   dragConstraints={{ left: 0, right: 0 }}
-                  dragElastic={0.28}
+                  dragElastic={{ left: 0.6, right: 0.1 }}
                   onDragEnd={(_, info) => {
-                    if (!settings.swipeToChangeTrack) return;
-                    if (info.offset.x < -70 || info.velocity.x < -420) {
-                      nextTrack(true);
-                    } else if (info.offset.x > 70 || info.velocity.x > 420) {
-                      prevTrack();
+                    if (info.offset.x < -60 || info.velocity.x < -400) {
+                      setNowPlayingTab('lyrics');
                     }
                   }}
-                  animate={{ scale: isPlaying ? 1 : 0.94 }}
-                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                   data-testid="now-playing-artwork"
-                  className={cn(
-                    'w-full max-w-[min(340px,42vh)] mx-auto aspect-square overflow-hidden rounded-[22px] shadow-[0_24px_50px_rgba(0,0,0,0.35)]',
-                    settings.swipeToChangeTrack && 'cursor-grab active:cursor-grabbing touch-pan-y'
-                  )}
+                  aria-label="Geser ke kiri untuk membuka lirik"
+                  className="w-full max-w-[min(340px,42vh)] mx-auto aspect-square overflow-hidden rounded-[22px] shadow-[0_16px_40px_rgba(0,0,0,0.3)] cursor-grab active:cursor-grabbing touch-pan-y"
                 >
                   <ArtworkImage
                     src={currentTrack.thumbnail}
@@ -291,7 +259,7 @@ export function NowPlayingSheet() {
                 </div>
 
                 {/* Transport: one glass pill */}
-                <div className="rm-glass rm-glass-on-color mt-3 h-20 rounded-[40px] px-3.5 flex items-center justify-between">
+                <div className="rm-float rm-float-on-color mt-3 h-20 rounded-[40px] px-3.5 flex items-center justify-between">
                   <button
                     type="button"
                     onClick={toggleShuffle}
@@ -361,7 +329,7 @@ export function NowPlayingSheet() {
                     onClick={() => toggleLike(currentTrack)}
                     aria-pressed={liked}
                     aria-label={liked ? 'Hapus dari Lagu Disukai' : 'Simpan ke Lagu Disukai'}
-                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                    className="rm-float rm-float-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
                   >
                     {liked ? <RmHeart className="w-6 h-6" /> : <RmHeartOutline className="w-6 h-6" />}
                   </button>
@@ -369,7 +337,7 @@ export function NowPlayingSheet() {
                     type="button"
                     onClick={() => setNowPlayingTab('lyrics')}
                     aria-label="Lirik"
-                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                    className="rm-float rm-float-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
                   >
                     <RmLyrics className="w-6 h-6" />
                   </button>
@@ -377,7 +345,7 @@ export function NowPlayingSheet() {
                     type="button"
                     onClick={() => setNowPlayingTab('queue')}
                     aria-label="Antrean"
-                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                    className="rm-float rm-float-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
                   >
                     <RmQueue className="w-6 h-6" />
                   </button>
@@ -385,16 +353,26 @@ export function NowPlayingSheet() {
                     type="button"
                     onClick={() => openPlaylistPicker(currentTrack)}
                     aria-label="Tambah ke playlist"
-                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                    className="rm-float rm-float-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
                   >
                     <RmPlus className="w-6 h-6" />
                   </button>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {nowPlayingTab === 'lyrics' && (
-              <div className="w-full max-w-2xl h-full flex flex-col py-2 min-h-0">
+              <motion.div
+                key="lyrics-pane"
+                initial={reduceMotion ? false : { x: '60%', opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ type: 'tween', ease: [0.2, 0.8, 0.2, 1], duration: 0.28 }}
+                onPanEnd={(_, info) => {
+                  // swipe back (left-to-right) returns to the player
+                  if (info.offset.x > 80 && Math.abs(info.offset.y) < 60) setNowPlayingTab('player');
+                }}
+                className="w-full max-w-2xl mx-auto h-full flex flex-col py-2 min-h-0 touch-pan-y"
+              >
                 <div className="mb-2 flex items-center justify-between gap-3 shrink-0">
                   <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold text-white truncate">
@@ -485,7 +463,7 @@ export function NowPlayingSheet() {
                     </p>
                   </div>
                 )}
-              </div>
+              </motion.div>
             )}
 
             {nowPlayingTab === 'queue' && (
@@ -645,7 +623,7 @@ export function NowPlayingSheet() {
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') setToolsOpen(false);
                     }}
-                    className="rm-glass absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 max-w-md mx-auto rounded-[22px] p-1.5 text-white !bg-[rgba(18,18,24,0.86)]"
+                    className="rm-float absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 max-w-md mx-auto rounded-[22px] p-1.5 text-white !bg-[rgba(18,18,24,0.86)]"
                   >
                     {[
                       {
@@ -673,18 +651,6 @@ export function NowPlayingSheet() {
                             : null,
                         icon: Clock,
                         onClick: () => setSleepSheetOpen(true),
-                      },
-                      {
-                        label: 'Kecepatan',
-                        detail: `${settings.playbackRate}x`,
-                        icon: Gauge,
-                        onClick: () => {
-                          const i = SPEED_OPTIONS.indexOf(settings.playbackRate);
-                          updateSettings({
-                            playbackRate: SPEED_OPTIONS[(i + 1) % SPEED_OPTIONS.length] ?? 1,
-                          });
-                        },
-                        keepOpen: true,
                       },
                       {
                         label: showVideoStage ? 'Tampilkan sampul' : 'Tampilkan video',
@@ -727,7 +693,7 @@ export function NowPlayingSheet() {
 
           {nowPlayingTab !== 'player' && (
             <div className="relative z-10 shrink-0 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <div className="rm-glass rm-glass-on-color h-16 rounded-[32px] pl-2 pr-3 flex items-center gap-3 text-white">
+              <div className="rm-float rm-float-on-color h-16 rounded-[32px] pl-2 pr-3 flex items-center gap-3 text-white">
                 <ArtworkImage
                   src={currentTrack.thumbnail}
                   alt=""

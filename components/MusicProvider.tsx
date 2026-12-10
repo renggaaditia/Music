@@ -23,7 +23,7 @@ import {
   toggleShuffleQueue,
   type QueueState,
 } from '@/lib/metrolist/queue';
-import { DEFAULT_SETTINGS } from '@/lib/metrolist/seed';
+import { DEFAULT_SETTINGS, lockSettings } from '@/lib/metrolist/seed';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
   loadLibraryState,
@@ -43,13 +43,11 @@ import {
   shouldAutoRecoverBackgroundPlayback,
 } from '@/lib/metrolist/background';
 import type {
-  BackgroundPopupMode,
   DetailTarget,
   LyricsPayload,
   NavTab,
   PlayEvent,
   PlayerSettings,
-  RepeatMode,
   Track,
   UserPlaylist,
 } from '@/lib/metrolist/types';
@@ -131,17 +129,7 @@ interface MusicContextValue {
   sleepTimerEndOfTrack: boolean;
   setSleepTimerEndOfTrack: (enabled: boolean) => void;
 
-  // Background Popup (iPhone 17-18 Pro Dynamic Island PiP / Overlay)
-  popupMode: BackgroundPopupMode;
-  setPopupMode: (mode: BackgroundPopupMode) => void;
-  openBackgroundPopup: () => void;
-  closeBackgroundPopup: () => void;
-  toggleBackgroundPopup: () => void;
   resumePlaybackKeepAlive: () => void;
-  registerPopupHandlers: (handlers: {
-    open: () => void;
-    close: () => void;
-  }) => void;
 
   // Playback actions
   playTrack: (track: Track, contextQueue?: Track[]) => void;
@@ -245,11 +233,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [popupMode, setPopupMode] = useState<BackgroundPopupMode>('off');
-  const popupHandlersRef = useRef<{ open: () => void; close: () => void }>({
-    open: () => {},
-    close: () => {},
-  });
 
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -265,7 +248,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const bgRecoveryWindowStartRef = useRef(0);
   const lastAutoSkipAtRef = useRef(0);
   const settingsRef = useRef<PlayerSettings>(DEFAULT_SETTINGS);
-  const popupModeRef = useRef<BackgroundPopupMode>('off');
   const volumeRef = useRef(85);
   const isMutedRef = useRef(false);
   const recoveryTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -277,10 +259,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
-
-  useEffect(() => {
-    popupModeRef.current = popupMode;
-  }, [popupMode]);
 
   useEffect(() => {
     volumeRef.current = volume;
@@ -355,28 +333,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearRecoveryTimers, ensureSilentAudioThread]);
 
-  const registerPopupHandlers = useCallback(
-    (handlers: { open: () => void; close: () => void }) => {
-      popupHandlersRef.current = handlers;
-    },
-    []
-  );
-
-  const openBackgroundPopup = useCallback(() => {
-    popupHandlersRef.current.open();
-  }, []);
-
-  const closeBackgroundPopup = useCallback(() => {
-    popupHandlersRef.current.close();
-  }, []);
-
-  const toggleBackgroundPopup = useCallback(() => {
-    if (popupMode === 'off') {
-      popupHandlersRef.current.open();
-    } else {
-      popupHandlersRef.current.close();
-    }
-  }, [popupMode]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -395,7 +351,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setHistory(loaded.history);
       setLikedTracks(loaded.likedTracks);
       setPlaylists(loaded.playlists);
-      setSettings(loaded.settings);
+      setSettings(lockSettings(loaded.settings));
       setSearchHistory(loaded.searchHistory);
       setSavedCollection(loaded.savedCollection);
       setHydrated(true);
@@ -521,7 +477,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
                   visibilityHidden:
                     typeof document !== 'undefined' &&
                     document.visibilityState === 'hidden',
-                  popupActive: popupModeRef.current !== 'off',
+                  popupActive: false,
                   ytState: 'paused',
                 });
                 if (shouldRecover && bgRecoveryCountRef.current < 6) {
@@ -725,9 +681,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           !userPausedRef.current
         ) {
           resumePlaybackKeepAlive();
-          if (settingsRef.current.autoPopoutIsland && popupModeRef.current === 'off') {
-            popupHandlersRef.current.open();
-          }
         }
       } else {
         bgRecoveryCountRef.current = 0;
@@ -794,12 +747,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (ytReadyRef.current && ytPlayerRef.current) {
         try {
           const ytState = ytPlayerRef.current.getPlayerState?.();
-          // Watchdog: if YouTube paused involuntarily while popup/background is active, pulse resume
+          // Watchdog: if YouTube paused involuntarily while in the background, pulse resume
           if (
             intendedPlayingRef.current &&
             !userPausedRef.current &&
             settingsRef.current.backgroundPlay &&
-            (popupModeRef.current !== 'off' || document.visibilityState === 'hidden') &&
+            document.visibilityState === 'hidden' &&
             (ytState === 2 || ytState === 5)
           ) {
             if (!isMutedRef.current) {
@@ -1342,15 +1295,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const updateSettings = useCallback((patch: Partial<PlayerSettings>) => {
     setSettings((prev) => {
-      const next = { ...prev, ...patch };
+      const next = lockSettings({ ...prev, ...patch });
       saveSettings(next);
-      if (patch.playbackRate && ytReadyRef.current && ytPlayerRef.current) {
-        try {
-          ytPlayerRef.current.setPlaybackRate(patch.playbackRate);
-        } catch {
-          // ignore
-        }
-      }
       return next;
     });
   }, []);
@@ -1423,10 +1369,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           saveSearchHistory(validSearch);
         }
         if (parsed.settings && typeof parsed.settings === 'object') {
-          const merged: PlayerSettings = {
+          const merged: PlayerSettings = lockSettings({
             ...DEFAULT_SETTINGS,
             ...(parsed.settings as Partial<PlayerSettings>),
-          };
+          });
           setSettings(merged);
           saveSettings(merged);
         }
@@ -1467,13 +1413,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setSleepTimer,
     sleepTimerEndOfTrack,
     setSleepTimerEndOfTrack,
-    popupMode,
-    setPopupMode,
-    openBackgroundPopup,
-    closeBackgroundPopup,
-    toggleBackgroundPopup,
     resumePlaybackKeepAlive,
-    registerPopupHandlers,
     playTrack,
     play,
     pause,

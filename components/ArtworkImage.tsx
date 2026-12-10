@@ -12,21 +12,6 @@ interface ArtworkImageProps {
   sizeHint?: 'sm' | 'md' | 'lg';
 }
 
-const GRADIENT_FALLBACKS = [
-  'from-rose-500/30 via-amber-500/20 to-slate-800/40',
-  'from-indigo-500/30 via-sky-500/20 to-slate-900/40',
-  'from-emerald-500/25 via-teal-500/20 to-slate-900/40',
-  'from-fuchsia-500/25 via-rose-500/20 to-slate-900/40',
-];
-
-function hashString(input: string): number {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * 31 + input.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
-
 export function ArtworkImage({
   src,
   alt,
@@ -37,8 +22,6 @@ export function ArtworkImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
-  const gradientClass =
-    GRADIENT_FALLBACKS[hashString(alt || 'sonora') % GRADIENT_FALLBACKS.length];
 
   const isFailed = !src || failedSrc === src;
   const isLoaded = !!src && loadedSrc === src;
@@ -47,16 +30,15 @@ export function ArtworkImage({
   return (
     <div
       className={cn(
-        'relative overflow-hidden bg-slate-200 dark:bg-white/[0.06] shrink-0 select-none',
+        'relative overflow-hidden bg-[#232328] shrink-0 select-none',
         rounded,
         className
       )}
     >
-      {/* Persistent gradient + note under-layer while loading or on error */}
+      {/* Neutral placeholder with a note icon while loading or on error */}
       <div
         className={cn(
-          'absolute inset-0 flex items-center justify-center bg-gradient-to-br',
-          gradientClass
+          'absolute inset-0 flex items-center justify-center bg-[#232328]'
         )}
         aria-hidden={!isFailed}
       >

@@ -6,12 +6,10 @@ import {
   Heart,
   Loader2,
   Pause,
-  PictureInPicture2,
   Play,
   SkipForward,
 } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
-import { LiquidGlassBackdropLayer } from './LiquidGlassSurface';
 import { useMusic } from './MusicProvider';
 import { formatDuration } from '@/lib/metrolist/lyrics';
 
@@ -27,9 +25,6 @@ export function MiniPlayer() {
     isLiked,
     toggleLike,
     setIsNowPlayingOpen,
-    popupMode,
-    toggleBackgroundPopup,
-    settings,
   } = useMusic();
 
   if (!currentTrack) return null;
@@ -37,26 +32,13 @@ export function MiniPlayer() {
   const progress =
     duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
   const liked = isLiked(currentTrack.videoId);
-  const isLiquidGlass = settings.dockStyle === 'liquid-glass';
 
   return (
     <div className="hidden lg:block fixed bottom-4 left-[284px] right-6 z-40 pointer-events-none">
       <div className="max-w-4xl mx-auto pointer-events-auto">
         <div
-          className={`relative overflow-hidden px-3.5 py-2 flex items-center gap-3 ${
-            isLiquidGlass
-              ? 'rounded-full'
-              : 'rounded-[22px] metro-surface shadow-xl'
-          }`}
+          className="relative overflow-hidden px-3.5 py-2 flex items-center gap-3 rounded-[16px] bg-[var(--m3-surface)] border border-white/[0.06]"
         >
-          {isLiquidGlass && (
-            <LiquidGlassBackdropLayer
-              preset="pill"
-              fallbackWidth={680}
-              fallbackHeight={60}
-            />
-          )}
-
           {/* Thin specular progress hairline along bottom edge */}
           <div className="absolute bottom-0 left-6 right-6 z-10 h-[2px] bg-black/5 dark:bg-white/15 rounded-full overflow-hidden">
             <div
@@ -130,24 +112,6 @@ export function MiniPlayer() {
               className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-full text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
             >
               <SkipForward className="w-4 h-4 fill-current" />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleBackgroundPopup}
-              aria-label={
-                popupMode === 'off'
-                  ? 'Pop out Dynamic Island'
-                  : 'Close Dynamic Island popup'
-              }
-              title="Dynamic Island Background Popup"
-              className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full transition-colors ${
-                popupMode !== 'off'
-                  ? 'text-[var(--m3-primary)] bg-[var(--m3-primary-soft)]'
-                  : 'text-slate-500 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <PictureInPicture2 className="w-4 h-4" />
             </button>
 
             <button

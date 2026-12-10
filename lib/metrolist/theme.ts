@@ -41,23 +41,23 @@ interface AccentPalette {
  * Default seed matches Metrolist's DefaultThemeColor (Material Blue 0xFF4285F4).
  */
 export const METROLIST_ACCENT_PALETTES: Record<AccentPreset, AccentPalette> = {
-  // RMusic brand blue from the logo. Text/icon blue is a touch lighter than the
-  // fill blue so both pass WCAG AA on the near-black background.
+  // RMusic brand blue from the logo (#0056FE). Fills use the logo blue with white
+  // text (5.6:1); blue text and icons use a lighter tint (5.8:1 on the background).
   rmusic: {
     label: 'RMusic Blue',
-    swatch: '#1073F6',
+    swatch: '#0056FE',
     dark: {
-      primary: '#2B82FF',
+      primary: '#4A86FF',
       onPrimary: '#FFFFFF',
-      primaryContainer: '#1073F6',
+      primaryContainer: '#0056FE',
       onPrimaryContainer: '#FFFFFF',
-      primarySoft: 'rgba(43, 130, 255, 0.16)',
-      ring: 'rgba(43, 130, 255, 0.55)',
+      primarySoft: 'rgba(74, 134, 255, 0.16)',
+      ring: 'rgba(74, 134, 255, 0.55)',
     },
     light: {
       primary: '#0B5FD1',
       onPrimary: '#FFFFFF',
-      primaryContainer: '#1073F6',
+      primaryContainer: '#0056FE',
       onPrimaryContainer: '#FFFFFF',
       primarySoft: 'rgba(11, 95, 209, 0.12)',
       ring: 'rgba(11, 95, 209, 0.4)',

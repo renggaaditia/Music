@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- RMusic logo blue and app background -->
-    <color name="rmusic_icon_background">#FF1073F6</color>
+    <color name="rmusic_icon_background">#FF0056FE</color>
     <color name="rmusic_background">#FF09090B</color>
 </resources>

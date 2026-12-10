@@ -3,11 +3,8 @@
 import React from 'react';
 import { ChartsView } from '@/components/ChartsView';
 import { DetailView } from '@/components/DetailView';
-import { DynamicIsland } from '@/components/DynamicIsland';
-import { DynamicIslandPopup } from '@/components/DynamicIslandPopup';
 import { HomeView } from '@/components/HomeView';
 import { LibraryView } from '@/components/LibraryView';
-import { LiquidGlassFilterDefs } from '@/components/LiquidGlassSurface';
 import { MiniPlayer } from '@/components/MiniPlayer';
 import { MobileBottomTabs, MobileTopBar } from '@/components/MobileNav';
 import { MusicProvider, useMusic } from '@/components/MusicProvider';
@@ -26,12 +23,10 @@ function SonoraShell() {
     showVideoStage,
     isNowPlayingOpen,
     currentTrack,
-    settings,
   } = useMusic();
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col lg:flex-row relative bg-[var(--m3-bg)] transition-colors duration-200">
-      {settings.dockStyle === 'liquid-glass' && <LiquidGlassFilterDefs />}
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col lg:flex-row relative bg-[var(--m3-bg)] ">
       {/* In-Viewport Non-Occluded Video Stage for YouTube IFrame Player API (prevents Android Chrome offscreen iframe audio suspension) */}
       <div
         className={
@@ -43,13 +38,6 @@ function SonoraShell() {
       >
         <div ref={ytContainerRef} className="w-full h-full" />
       </div>
-
-      {/* iPhone 17 / 18 Dynamic Island & Background Popup Engine */}
-      {/* Spotify-style layout: Dynamic Island only on desktop */}
-      <div className="hidden lg:block">
-        <DynamicIsland />
-      </div>
-      <DynamicIslandPopup />
 
       <Sidebar />
 

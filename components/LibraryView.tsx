@@ -358,7 +358,7 @@ export function LibraryView() {
                     type="button"
                     onClick={() => playTrack(mix.tracks[0], mix.tracks)}
                     style={{
-                      background: `linear-gradient(135deg, ${mix.accentFrom}, ${mix.accentTo})`,
+                      background: 'var(--m3-surface-high)',
                     }}
                     className="relative overflow-hidden rounded-[26px] p-4 text-left text-white shadow-lg group hover:scale-[1.01] active:scale-[0.99] transition-transform flex items-center gap-3.5"
                   >

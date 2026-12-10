@@ -73,7 +73,7 @@ const LEFT_VIBES: VibeCardSpec[] = [
     query: 'Hip Hop Rap Hits',
     image: '/vibes/hiphop.jpg',
     borderColor: '#9E7BFF',
-    fallbackGradient: 'radial-gradient(circle at 70% 80%, #9E7BFF55, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[178px] sm:h-[218px]',
   },
   {
@@ -82,7 +82,7 @@ const LEFT_VIBES: VibeCardSpec[] = [
     query: 'Pop Top Hits',
     image: '/vibes/pop.jpg',
     borderColor: '#F6D04D',
-    fallbackGradient: 'radial-gradient(circle at 55% 75%, #F6D04D55, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[282px] sm:h-[326px]',
   },
   {
@@ -91,7 +91,7 @@ const LEFT_VIBES: VibeCardSpec[] = [
     query: 'Chill Lofi Relax Music',
     image: '/vibes/chill.jpg',
     borderColor: '#36B5B0',
-    fallbackGradient: 'radial-gradient(circle at 82% 55%, #36B5B055, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[104px] sm:h-[124px]',
     compactHorizontal: true,
   },
@@ -104,7 +104,7 @@ const RIGHT_VIBES: VibeCardSpec[] = [
     query: 'Electronic Dance EDM Hits',
     image: '/vibes/electronic.jpg',
     borderColor: '#F25C9B',
-    fallbackGradient: 'radial-gradient(circle at 60% 70%, #F25C9B55, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[272px] sm:h-[314px]',
   },
   {
@@ -113,7 +113,7 @@ const RIGHT_VIBES: VibeCardSpec[] = [
     query: 'R&B Soul Smooth Hits',
     image: '/vibes/rnb.jpg',
     borderColor: '#36B5B0',
-    fallbackGradient: 'radial-gradient(circle at 82% 55%, #36B5B055, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[104px] sm:h-[124px]',
     compactHorizontal: true,
   },
@@ -123,7 +123,7 @@ const RIGHT_VIBES: VibeCardSpec[] = [
     query: 'Party Club Dance Anthems',
     image: '/vibes/party.jpg',
     borderColor: '#F08A5D',
-    fallbackGradient: 'radial-gradient(circle at 55% 80%, #F08A5D55, #1D1D21 72%)',
+    fallbackGradient: '#1D1D21',
     heightClass: 'h-[192px] sm:h-[230px]',
   },
 ];

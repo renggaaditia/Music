@@ -289,7 +289,7 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
           aria-modal="true"
           aria-label="Share Lyrics Card Studio"
           data-testid="lyrics-share-modal"
-          className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5"
+          className="fixed inset-0 z-[75] bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-5"
         >
           <motion.div
             initial={{ y: 36, opacity: 0.9 }}

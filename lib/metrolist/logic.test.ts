@@ -27,7 +27,6 @@ import {
   buildMediaSessionPosition,
   computeElapsedWithDrift,
   createSilentWavDataUri,
-  resolveBackgroundPopupStrategy,
   shouldAutoRecoverBackgroundPlayback,
 } from './background';
 import type { PlayEvent, Track } from './types';
@@ -274,24 +273,7 @@ test('Metrolist theme resolver supports Pure Black AMOLED, Light mode, and Dynam
   assert.equal(dynamicTrackA.tokens.bg, '#09090B');
 });
 
-test('Background popup strategy cascade, visibility recovery, drift correction & Media Session clamping', () => {
-  assert.equal(
-    resolveBackgroundPopupStrategy({ hasDocumentPiP: true, hasVideoPiP: true, inIframe: false }),
-    'document-pip'
-  );
-  assert.equal(
-    resolveBackgroundPopupStrategy({ hasDocumentPiP: true, hasVideoPiP: true, inIframe: true }),
-    'video-pip'
-  );
-  assert.equal(
-    resolveBackgroundPopupStrategy({ hasDocumentPiP: false, hasVideoPiP: true, inIframe: false }),
-    'video-pip'
-  );
-  assert.equal(
-    resolveBackgroundPopupStrategy({ hasDocumentPiP: false, hasVideoPiP: false, inIframe: true }),
-    'floating-overlay'
-  );
-
+test('Visibility recovery, drift correction & Media Session clamping', () => {
   // Auto-recovery triggers when involuntarily paused while hidden OR during active popup/PiP
   assert.equal(
     shouldAutoRecoverBackgroundPlayback({

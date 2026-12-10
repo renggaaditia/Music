@@ -164,7 +164,7 @@ export function DetailView() {
             <button
               type="button"
               onClick={() => openDetail(null)}
-              className="h-10 px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] backdrop-blur-md inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:brightness-110 transition-all"
+              className="h-10 px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:brightness-110 transition-all"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
@@ -495,7 +495,7 @@ export function DetailView() {
               <button
                 type="button"
                 onClick={() => openDetail(null)}
-                className="h-10 px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] backdrop-blur-md inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:brightness-110 transition-all"
+                className="h-10 px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:brightness-110 transition-all"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>

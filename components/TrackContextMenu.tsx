@@ -63,7 +63,7 @@ export function TrackContextMenu({ track }: TrackContextMenuProps) {
       {open && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-0 top-11 z-50 w-56 rounded-2xl liquid-glass-elevated p-1.5 text-sm shadow-2xl"
+          className="absolute right-0 top-11 z-50 w-56 rounded-2xl bg-[#1C1C21] border border-white/10 p-1.5 text-sm shadow-2xl"
         >
           <button
             type="button"
