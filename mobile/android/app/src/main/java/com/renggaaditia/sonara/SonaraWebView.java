@@ -18,6 +18,9 @@ public class SonaraWebView extends CapacitorWebView {
 
     public SonaraWebView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        // No native scroll bars: the app scrolls like a phone app, without the thin bar on the edge
+        setVerticalScrollBarEnabled(false);
+        setHorizontalScrollBarEnabled(false);
     }
 
     // When the app goes to the background Android reports GONE (not INVISIBLE)
