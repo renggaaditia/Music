@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Download, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, X } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
 import { useMusic } from './MusicProvider';
 import { cn } from '@/lib/utils';
@@ -393,10 +393,6 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                     >
                       RMusic
                     </span>
-                    <Sparkles
-                      className="w-3.5 h-3.5"
-                      style={{ color: activeTheme.mutedColor }}
-                    />
                   </div>
                 </div>
 

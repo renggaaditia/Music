@@ -3,12 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   Disc3,
-  Flame,
   Play,
   Shuffle,
-  Sparkles,
   TrendingUp,
-  Trophy,
   X,
 } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
@@ -31,20 +28,18 @@ interface MoodTile {
   id: string;
   label: string;
   query: string;
-  accent: string;
-  bgTint: string;
 }
 
 const MOOD_GENRE_TILES: MoodTile[] = [
-  { id: 'pop', label: 'Pop Anthems', query: 'global pop hits 2026', accent: '#EC4899', bgTint: 'rgba(236, 72, 153, 0.14)' },
-  { id: 'chill', label: 'Chill & Lo-Fi', query: 'chill lofi relaxing beats', accent: '#14B8A6', bgTint: 'rgba(20, 184, 166, 0.14)' },
-  { id: 'indo', label: 'Indo Viral', query: 'lagu indonesia viral terbaru', accent: '#F59E0B', bgTint: 'rgba(245, 158, 11, 0.14)' },
-  { id: 'workout', label: 'Workout Energy', query: 'workout hype gym edm hip hop', accent: '#EF4444', bgTint: 'rgba(239, 68, 68, 0.14)' },
-  { id: 'focus', label: 'Deep Focus', query: 'ambient instrumental study focus', accent: '#38BDF8', bgTint: 'rgba(56, 189, 248, 0.14)' },
-  { id: 'rnb', label: 'R&B Soul', query: 'smooth r&b soul hits', accent: '#A855F7', bgTint: 'rgba(168, 85, 247, 0.14)' },
-  { id: 'electronic', label: 'Electronic', query: 'electronic synthwave house hits', accent: '#6366F1', bgTint: 'rgba(99, 102, 241, 0.14)' },
-  { id: 'acoustic', label: 'Acoustic', query: 'indie acoustic folk unplugged', accent: '#10B981', bgTint: 'rgba(16, 185, 129, 0.14)' },
-  { id: 'jpop', label: 'J-Pop & Anime', query: 'jpop anime trending hits', accent: '#FB7185', bgTint: 'rgba(251, 113, 133, 0.14)' },
+  { id: 'pop', label: 'Pop Anthems', query: 'global pop hits 2026' },
+  { id: 'chill', label: 'Chill & Lo-Fi', query: 'chill lofi relaxing beats' },
+  { id: 'indo', label: 'Indo Viral', query: 'lagu indonesia viral terbaru' },
+  { id: 'workout', label: 'Workout Energy', query: 'workout hype gym edm hip hop' },
+  { id: 'focus', label: 'Deep Focus', query: 'ambient instrumental study focus' },
+  { id: 'rnb', label: 'R&B Soul', query: 'smooth r&b soul hits' },
+  { id: 'electronic', label: 'Electronic', query: 'electronic synthwave house hits' },
+  { id: 'acoustic', label: 'Acoustic', query: 'indie acoustic folk unplugged' },
+  { id: 'jpop', label: 'J-Pop & Anime', query: 'jpop anime trending hits' },
 ];
 
 function pickChartStartIndex(length: number): number {
@@ -142,12 +137,10 @@ export function ChartsView() {
       {/* Expressive Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
-            Explore
+          {/* On mobile the top bar already shows the page title */}
+          <h1 className="hidden lg:block text-3xl sm:text-4xl font-bold tracking-tight text-white">
+            Jelajah
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Regional charts, mood spotlights, and fresh album releases · {settings.region}
-          </p>
         </div>
 
         {tracks.length > 0 && (
@@ -155,19 +148,19 @@ export function ChartsView() {
             <button
               type="button"
               onClick={() => playTrack(tracks[0], tracks)}
-              className="h-11 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-md hover:brightness-110 transition-all whitespace-nowrap shrink-0"
+              className="h-11 px-5 rounded-full bg-white text-[#09090B] text-sm font-bold flex items-center gap-2 hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Play Chart</span>
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              <span>Putar chart</span>
             </button>
             <button
               type="button"
               onClick={handleShuffleChart}
-              aria-label="Shuffle chart"
-              className="h-11 px-4 rounded-full metro-surface text-xs sm:text-sm font-semibold text-slate-800 dark:text-white hover:bg-[var(--m3-surface-high)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              aria-label="Acak chart"
+              className="h-11 px-4 rounded-full bg-[var(--m3-surface-high)] text-sm font-bold text-white hover:bg-white/[0.14] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <Shuffle className="w-4 h-4" />
-              <span>Shuffle</span>
+              <Shuffle className="w-4 h-4" aria-hidden="true" />
+              <span>Acak</span>
             </button>
           </div>
         )}
@@ -176,18 +169,15 @@ export function ChartsView() {
       {/* Moods & Genres Expressive Tile Strip */}
       <section className="space-y-2.5 bg-[var(--m3-bg)]">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" />
-            <span>Moods & Genres</span>
-          </h2>
+          <h2 className="text-[19px] font-bold tracking-tight text-white">Suasana & genre</h2>
           {activeMood && (
             <button
               type="button"
               onClick={() => setActiveMood(null)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--m3-primary)] hover:underline"
+              className="inline-flex items-center gap-1 min-h-[44px] text-[13px] font-semibold text-[#A1A1AA] hover:text-white"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Clear mood</span>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Hapus pilihan</span>
             </button>
           )}
         </div>
@@ -201,20 +191,14 @@ export function ChartsView() {
                 type="button"
                 data-testid={`explore-mood-${tile.id}`}
                 onClick={() => setActiveMood(selected ? null : tile)}
-                style={{
-                  backgroundColor: selected ? tile.accent : tile.bgTint,
-                  borderColor: selected ? tile.accent : `${tile.accent}44`,
-                  color: selected ? '#FFFFFF' : undefined,
-                }}
+                aria-pressed={selected}
                 className={cn(
-                  'h-11 px-4 rounded-2xl border text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 active:scale-[0.98]',
-                  !selected && 'text-slate-900 dark:text-white'
+                  'h-10 px-4 rounded-full text-[13.5px] font-semibold flex items-center transition-colors whitespace-nowrap shrink-0',
+                  selected
+                    ? 'bg-white text-[#09090B]'
+                    : 'bg-[var(--m3-surface-high)] text-white hover:bg-white/[0.14]'
                 )}
               >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: selected ? '#FFFFFF' : tile.accent }}
-                />
                 <span>{tile.label}</span>
               </button>
             );
@@ -262,12 +246,9 @@ export function ChartsView() {
           {podiumTracks.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">
-                  {activeMood ? `${activeMood.label} Top Picks` : 'Top 3 Podium'}
+                <h2 className="text-[19px] font-bold tracking-tight text-white">
+                  {activeMood ? `Teratas: ${activeMood.label}` : 'Top 3'}
                 </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Updated live
-                </span>
               </div>
 
               <div
@@ -275,33 +256,21 @@ export function ChartsView() {
                 className="grid grid-cols-1 md:grid-cols-3 gap-3.5"
               >
                 {podiumTracks.map((track, idx) => {
-                  const isFirst = idx === 0;
                   const active = currentTrack?.videoId === track.videoId;
                   return (
                     <div
                       key={`${track.videoId}-podium-${idx}`}
                       className={cn(
-                        'relative overflow-hidden p-4 transition-all group flex flex-col justify-between gap-3.5',
-                        isFirst
-                          ? 'rounded-tl-[32px] rounded-tr-[16px] rounded-bl-[16px] rounded-br-[32px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] shadow-lg'
-                          : 'rounded-[24px] metro-surface hover:bg-[var(--m3-surface-high)]',
-                        active && 'ring-2 ring-[var(--m3-primary)]'
+                        'relative overflow-hidden p-4 rounded-[16px] bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-high)] transition-colors group flex flex-col justify-between gap-3',
+                        active && 'ring-2 ring-white/60'
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1.5 text-xs font-bold font-mono-nums',
-                            isFirst
-                              ? 'text-[var(--m3-on-primary-container)]'
-                              : 'text-[var(--m3-primary)]'
+                            'text-[13px] font-bold tabular-nums text-[#A1A1AA]'
                           )}
                         >
-                          {isFirst ? (
-                            <Trophy className="w-4 h-4" />
-                          ) : (
-                            <Flame className="w-3.5 h-3.5" />
-                          )}
                           <span>#{idx + 1} Trending</span>
                         </span>
                         <TrackContextMenu track={track} />

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
@@ -26,7 +27,7 @@ import { PlayerSlider } from './PlayerSlider';
 import { SyncedLyricsView } from './SyncedLyricsView';
 import { formatDuration } from '@/lib/metrolist/lyrics';
 import { cn } from '@/lib/utils';
-import { useArtworkColor } from '@/lib/useArtworkColor';
+import { inkFor, useArtworkColor } from '@/lib/useArtworkColor';
 import {
   RmChevronDown,
   RmChevronLeft,
@@ -393,10 +394,10 @@ export function NowPlayingSheet() {
                     type="button"
                     onClick={() => setShareLyricsOpen(true)}
                     data-testid="open-lyrics-share-btn"
-                    className="h-10 px-3.5 rounded-full metro-surface text-xs font-semibold text-slate-800 dark:text-white hover:text-[var(--m3-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                    className="h-10 px-4 rounded-full bg-black/25 hover:bg-black/40 text-[13px] font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                   >
-                    <Share2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                    <span>Share Card</span>
+                    <Share2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Bagikan</span>
                   </button>
                 </div>
 
@@ -434,20 +435,15 @@ export function NowPlayingSheet() {
                     onOffsetChange={(nextMs) =>
                       updateSettings({ lyricsGlobalOffsetMs: nextMs })
                     }
-                    showOffsetBar={true}
+                    showOffsetBar={false}
+                    inkColor={inkFor(artColors.c1)}
                   />
                 ) : lyrics?.plainText ? (
-                  <div className="flex-1 overflow-y-auto py-4 px-4 rounded-3xl metro-surface">
+                  <div className="flex-1 overflow-y-auto py-4 px-4">
                     <pre
-                      className={cn(
-                        'whitespace-pre-wrap font-sans text-slate-700 dark:text-slate-200',
-                        settings.lyricsTextPosition === 'LEFT'
-                          ? 'text-left'
-                          : settings.lyricsTextPosition === 'RIGHT'
-                            ? 'text-right'
-                            : 'text-center'
-                      )}
+                      className="whitespace-pre-wrap font-sans font-semibold text-left"
                       style={{
+                        color: inkFor(artColors.c1),
                         fontSize: `${Math.max(15, Math.round(settings.lyricsFontSize * 0.72))}px`,
                         lineHeight: settings.lyricsLineSpacing,
                       }}
@@ -613,17 +609,23 @@ export function NowPlayingSheet() {
             )}
           </div>
 
-          {/* Options menu: opens as a bottom panel so it never sits under the video */}
-          {toolsOpen && (
+          {/* Options menu drops down from the ••• button. It is portaled to <body>
+              because the sheet's stacking context (z-50) sits below the video stage (z-55). */}
+          {toolsOpen &&
+            typeof document !== 'undefined' &&
+            createPortal(
                 <>
-                  <div
+                  <motion.div
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ duration: 0.14, ease: 'easeOut' }}
                     ref={toolsMenuRef}
                     role="menu"
                     aria-label="Opsi pemutar"
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') setToolsOpen(false);
                     }}
-                    className="rm-float absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 max-w-md mx-auto rounded-[22px] p-1.5 text-white !bg-[rgba(18,18,24,0.86)]"
+                    className="fixed right-3 top-[calc(3.5rem+env(safe-area-inset-top))] z-[70] w-[min(17rem,calc(100vw-1.5rem))] origin-top-right rounded-[18px] p-1.5 text-white bg-[#232328] shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
                   >
                     {[
                       {
@@ -687,9 +689,10 @@ export function NowPlayingSheet() {
                         </button>
                       );
                     })}
-                  </div>
-                </>
-              )}
+                  </motion.div>
+                </>,
+              document.body
+            )}
 
           {nowPlayingTab !== 'player' && (
             <div className="relative z-10 shrink-0 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]">

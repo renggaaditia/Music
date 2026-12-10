@@ -1,12 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowUpDown,
-  Clock,
   Disc3,
   Film,
   FolderSearch,
@@ -16,8 +14,6 @@ import {
   Play,
   Radio,
   Search as SearchIcon,
-  Sparkles,
-  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -37,6 +33,7 @@ import type {
   Track,
 } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
+import { useVibeCovers } from '@/lib/useVibeCovers';
 
 function formatDuration(seconds: number | null): string {
   if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return '';
@@ -59,11 +56,7 @@ interface VibeCardSpec {
   id: string;
   label: string;
   query: string;
-  image: string;
-  borderColor: string;
-  fallbackGradient: string;
   heightClass: string;
-  compactHorizontal?: boolean;
 }
 
 const LEFT_VIBES: VibeCardSpec[] = [
@@ -71,29 +64,19 @@ const LEFT_VIBES: VibeCardSpec[] = [
     id: 'hiphop',
     label: 'Hip Hop & Rap',
     query: 'Hip Hop Rap Hits',
-    image: '/vibes/hiphop.jpg',
-    borderColor: '#9E7BFF',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[178px] sm:h-[218px]',
   },
   {
     id: 'pop',
     label: 'Pop',
     query: 'Pop Top Hits',
-    image: '/vibes/pop.jpg',
-    borderColor: '#F6D04D',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[282px] sm:h-[326px]',
   },
   {
     id: 'chill',
     label: 'Chill',
     query: 'Chill Lofi Relax Music',
-    image: '/vibes/chill.jpg',
-    borderColor: '#36B5B0',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[104px] sm:h-[124px]',
-    compactHorizontal: true,
   },
 ];
 
@@ -102,45 +85,31 @@ const RIGHT_VIBES: VibeCardSpec[] = [
     id: 'electronic',
     label: 'Electronic',
     query: 'Electronic Dance EDM Hits',
-    image: '/vibes/electronic.jpg',
-    borderColor: '#F25C9B',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[272px] sm:h-[314px]',
   },
   {
     id: 'rnb',
     label: 'R&B',
     query: 'R&B Soul Smooth Hits',
-    image: '/vibes/rnb.jpg',
-    borderColor: '#36B5B0',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[104px] sm:h-[124px]',
-    compactHorizontal: true,
   },
   {
     id: 'party',
     label: 'Party',
     query: 'Party Club Dance Anthems',
-    image: '/vibes/party.jpg',
-    borderColor: '#F08A5D',
-    fallbackGradient: '#1D1D21',
     heightClass: 'h-[192px] sm:h-[230px]',
   },
 ];
 
-const EXTRA_MOODS = [
-  { label: 'Indonesian Pop', query: 'Pop Indonesia Terbaru', accent: '#F59E0B' },
-  { label: 'K-Pop & J-Pop', query: 'K-Pop J-Pop Viral Hits', accent: '#EC4899' },
-  { label: 'Indie Acoustic', query: 'Indie Acoustic Folk Chill', accent: '#10B981' },
-  { label: 'Workout Boost', query: 'Workout Gym Phonk EDM', accent: '#EF4444' },
-  { label: 'Late Night Drive', query: 'Synthwave Night Drive Music', accent: '#8B5CF6' },
-  { label: 'Focus & Study', query: 'Lo-Fi Study Beats Instrumental', accent: '#06B6D4' },
-];
+const ALL_VIBES = [...LEFT_VIBES, ...RIGHT_VIBES];
 
-const MOOD_TILE_SHAPES = [
-  'rounded-tl-[22px] rounded-tr-[12px] rounded-bl-[12px] rounded-br-[22px]',
-  'rounded-tl-[12px] rounded-tr-[22px] rounded-bl-[22px] rounded-br-[12px]',
-  'rounded-tl-[20px] rounded-tr-[20px] rounded-bl-[10px] rounded-br-[20px]',
+const EXTRA_MOODS = [
+  { label: 'Indonesian Pop', query: 'Pop Indonesia Terbaru' },
+  { label: 'K-Pop & J-Pop', query: 'K-Pop J-Pop Viral Hits' },
+  { label: 'Indie Acoustic', query: 'Indie Acoustic Folk Chill' },
+  { label: 'Workout Boost', query: 'Workout Gym Phonk EDM' },
+  { label: 'Late Night Drive', query: 'Synthwave Night Drive Music' },
+  { label: 'Focus & Study', query: 'Lo-Fi Study Beats Instrumental' },
 ];
 
 const SEARCH_TABS: { id: SearchTab; label: string }[] = [
@@ -157,9 +126,7 @@ export function SearchView() {
     playTrack,
     currentTrack,
     openDetail,
-    searchHistory,
     addSearchHistory,
-    clearSearchHistory,
     settings,
     startRadio,
     likedTracks,
@@ -177,7 +144,7 @@ export function SearchView() {
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const vibeCovers = useVibeCovers(ALL_VIBES, settings.region);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const suggestTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -313,7 +280,7 @@ export function SearchView() {
   };
 
   const renderVibeCard = (vibe: VibeCardSpec) => {
-    const isBroken = Boolean(brokenImages[vibe.id]);
+    const cover = vibeCovers[vibe.id];
     return (
       <button
         key={vibe.id}
@@ -323,48 +290,35 @@ export function SearchView() {
           setActiveTab('songs');
           void executeSearch(vibe.query, 'songs');
         }}
-        style={{
-          borderColor: vibe.borderColor,
-          background: isBroken ? vibe.fallbackGradient : '#1D1D21',
-        }}
-        className={`relative w-full overflow-hidden rounded-[18px] border text-left transition-transform duration-200 active:scale-[0.985] hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-primary)] group ${vibe.heightClass}`}
+        aria-label={cover ? `${vibe.label}: ${cover.title}` : vibe.label}
+        className={`relative w-full overflow-hidden rounded-[14px] bg-[var(--m3-surface)] text-left active:opacity-85 ${vibe.heightClass}`}
       >
-        {!isBroken && (
-          <Image
-            src={vibe.image}
-            alt={vibe.label}
-            fill
-            referrerPolicy="no-referrer"
-            sizes="(max-width: 768px) 50vw, 33vw"
-            onError={() =>
-              setBrokenImages((prev) => ({ ...prev, [vibe.id]: true }))
-            }
-            className={`object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
-              vibe.compactHorizontal ? 'object-right' : 'object-bottom'
-            }`}
+        {cover && (
+          <ArtworkImage
+            src={cover.thumbnail}
+            alt=""
+            className="absolute inset-0 w-full h-full"
+            rounded=""
+            sizeHint="md"
           />
         )}
-
-        <div
-          className={`pointer-events-none absolute inset-0 ${
-            vibe.compactHorizontal
-              ? 'bg-gradient-to-r from-[#1D1D21]/85 via-[#1D1D21]/25 to-transparent'
-              : 'bg-gradient-to-b from-[#1D1D21]/80 via-transparent to-transparent'
-          }`}
-        />
-
-        <span
-          className={`pointer-events-none absolute z-10 font-bold tracking-tight text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] ${
-            vibe.compactHorizontal
-              ? 'inset-y-0 left-4 right-20 flex items-center text-[16px] sm:text-[18px]'
-              : 'top-3.5 left-3.5 right-3.5 text-[16px] sm:text-[18px] leading-snug'
-          }`}
-        >
-          {vibe.label}
+        {/* Dark band so the genre name stays readable on any cover */}
+        {cover && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-black/55" />
+        )}
+        <span className="pointer-events-none absolute left-3 right-3 bottom-2.5">
+          <span className="block text-[18px] font-extrabold leading-tight text-white">{vibe.label}</span>
+          {cover && (
+            <span className="block text-[12px] font-medium text-white/85 truncate">
+              {cover.title}
+              {cover.artist ? ` · ${cover.artist}` : ''}
+            </span>
+          )}
         </span>
       </button>
     );
   };
+
 
   const renderTopResultCard = (topTrack: Track, queueContext: Track[]) => (
     <section data-testid="search-top-result" className="space-y-2.5">
@@ -747,21 +701,6 @@ export function SearchView() {
               <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight">
                 Vibes
               </h1>
-              {searchHistory.length > 0 && (
-                <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar max-w-[65%]">
-                  {searchHistory.slice(0, 3).map((term) => (
-                    <button
-                      key={`quick-hist-${term}`}
-                      type="button"
-                      onClick={() => void executeSearch(term, 'all')}
-                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[11.5px] font-medium shrink-0 max-w-[110px]"
-                    >
-                      <Clock className="w-3 h-3 opacity-55 shrink-0" />
-                      <span className="truncate">{term}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:gap-3.5 items-start">
@@ -776,15 +715,10 @@ export function SearchView() {
 
           {/* Secondary Expressive Asymmetric Moods & Recent Searches */}
           <aside className="lg:col-span-4 space-y-5 lg:pt-11">
-            <section className="rounded-[26px] metro-surface p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" />
-                <h2 className="text-[14px] font-bold tracking-tight">
-                  More Moods &amp; Regions
-                </h2>
-              </div>
+            <section className="space-y-3">
+              <h2 className="text-[16px] font-bold tracking-tight">Suasana lain</h2>
               <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-                {EXTRA_MOODS.map((mood, idx) => (
+                {EXTRA_MOODS.map((mood) => (
                   <button
                     key={mood.label}
                     type="button"
@@ -792,56 +726,15 @@ export function SearchView() {
                       setActiveTab('songs');
                       void executeSearch(mood.query, 'songs');
                     }}
-                    className={cn(
-                      'flex items-center justify-between gap-2.5 px-3.5 py-2.5 bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.07] dark:hover:bg-white/[0.08] text-left transition-all group',
-                      MOOD_TILE_SHAPES[idx % MOOD_TILE_SHAPES.length]
-                    )}
+                    className="min-h-[48px] flex items-center justify-between gap-2.5 px-3.5 rounded-[12px] bg-white/[0.05] hover:bg-white/[0.09] text-left transition-colors"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: mood.accent }}
-                      />
-                      <span className="text-[13.5px] font-semibold truncate">
-                        {mood.label}
-                      </span>
-                    </div>
-                    <Play className="w-3.5 h-3.5 opacity-40 group-hover:opacity-90 shrink-0" />
+                    <span className="text-[14px] font-semibold truncate">{mood.label}</span>
+                    <Play className="w-4 h-4 fill-current text-[#A1A1AA] shrink-0" aria-hidden="true" />
                   </button>
                 ))}
               </div>
             </section>
 
-            {searchHistory.length > 0 && (
-              <section className="rounded-[26px] metro-surface p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[14px] font-bold tracking-tight">
-                    Recent Searches
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={clearSearchHistory}
-                    className="inline-flex items-center gap-1 text-[12px] font-medium opacity-60 hover:opacity-100 transition-opacity"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Clear
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {searchHistory.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => void executeSearch(term, 'all')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[12.5px] font-medium hover:bg-black/[0.08] dark:hover:bg-white/[0.11] transition-colors"
-                    >
-                      <Clock className="w-3.5 h-3.5 opacity-55" />
-                      {term}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
           </aside>
         </div>
       )}

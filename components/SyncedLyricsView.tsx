@@ -33,6 +33,8 @@ export interface SyncedLyricsViewProps {
   onOffsetChange?: (nextOffsetMs: number) => void;
   showOffsetBar?: boolean;
   compact?: boolean;
+  /** Black or white text picked for the background; dims inactive lines to 40% */
+  inkColor?: string;
 }
 
 const ALIGN_CLASSES: Record<LyricsTextPosition, string> = {
@@ -70,6 +72,7 @@ export function SyncedLyricsView({
   onSeek,
   onOffsetChange,
   showOffsetBar = true,
+  inkColor,
   compact = false,
 }: SyncedLyricsViewProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -260,12 +263,16 @@ export function SyncedLyricsView({
             isManualScrolling,
           });
 
-          const activeColor = neutralColor
-            ? 'var(--lyrics-neutral-active)'
-            : 'var(--m3-primary)';
-          const inactiveColor = neutralColor
-            ? 'var(--lyrics-neutral-inactive)'
-            : 'var(--lyrics-theme-inactive)';
+          const activeColor = inkColor
+            ? inkColor
+            : neutralColor
+              ? 'var(--lyrics-neutral-active)'
+              : 'var(--m3-primary)';
+          const inactiveColor = inkColor
+            ? `color-mix(in srgb, ${inkColor} 40%, transparent)`
+            : neutralColor
+              ? 'var(--lyrics-neutral-inactive)'
+              : 'var(--lyrics-theme-inactive)';
 
           return (
             <button
@@ -292,7 +299,7 @@ export function SyncedLyricsView({
                 fontSize: `${fontSize}px`,
                 lineHeight: lineSpacing,
                 filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                opacity: isActive ? 1 : isPast ? 0.48 : 0.56,
+                opacity: inkColor || isActive ? 1 : isPast ? 0.48 : 0.56,
               }}
             >
               <span
@@ -335,7 +342,7 @@ export function SyncedLyricsView({
                         WebkitBackgroundClip: hasGradientSweep ? 'text' : undefined,
                         backgroundClip: hasGradientSweep ? 'text' : undefined,
                         textShadow:
-                          frame.glowAlpha > 0.03
+                          !inkColor && frame.glowAlpha > 0.03
                             ? `0 0 ${Math.round(14 * frame.glowAlpha)}px color-mix(in srgb, ${activeColor} ${Math.round(frame.glowAlpha * 58)}%, transparent)`
                             : undefined,
                       }}
@@ -356,10 +363,10 @@ export function SyncedLyricsView({
           <button
             type="button"
             onClick={handleResumeSync}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold shadow-lg hover:scale-105 transition-transform"
+            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-black/55 text-white text-[13px] font-semibold hover:bg-black/70 transition-colors"
           >
-            <LocateFixed className="w-3.5 h-3.5" />
-            <span>Resume Sync</span>
+            <LocateFixed className="w-4 h-4" aria-hidden="true" />
+            <span>Ikuti lirik</span>
           </button>
         </div>
       )}

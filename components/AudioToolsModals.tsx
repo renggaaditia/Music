@@ -20,7 +20,6 @@ import {
   Disc3,
   RotateCcw,
   Sliders,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -424,7 +423,6 @@ export function SleepTimerSheet({
               <div className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
                     Custom Duration
                   </span>
                   <span className="text-base font-bold font-mono-nums text-[var(--m3-primary)]">

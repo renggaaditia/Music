@@ -121,3 +121,50 @@ export function useArtworkColor(src: string | null | undefined): ArtworkColors {
   if (cached) return cached;
   return loaded?.src === src ? loaded.colors : FALLBACK_ARTWORK_COLORS;
 }
+
+/** Parses `#rrggbb` or `hsl(h s% l%)` into 0-255 RGB. */
+function parseColor(color: string): [number, number, number] | null {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const m = /^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/i.exec(color.trim());
+  if (!m) return null;
+  const h = Number(m[1]) / 360;
+  const s = Number(m[2]) / 100;
+  const l = Number(m[3]) / 100;
+  if (s === 0) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue = (t: number) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255];
+}
+
+function luminance([r, g, b]: [number, number, number]): number {
+  const ch = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+}
+
+/**
+ * Black or white, whichever has more contrast on the given background.
+ * Lyrics use this so they stay readable on any cover color.
+ */
+export function inkFor(background: string): '#FFFFFF' | '#09090B' {
+  const rgb = parseColor(background);
+  if (!rgb) return '#FFFFFF';
+  const L = luminance(rgb);
+  const vsWhite = 1.05 / (L + 0.05);
+  const vsBlack = (L + 0.05) / (luminance([9, 9, 11]) + 0.05);
+  return vsWhite >= vsBlack ? '#FFFFFF' : '#09090B';
+}

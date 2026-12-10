@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Figtree, JetBrains_Mono } from 'next/font/google';
+import { Figtree } from 'next/font/google';
 import './globals.css';
 
 // Figtree: geometric sans close to the Spotify look, used for headings and body
@@ -17,13 +17,6 @@ const figtreeBody = Figtree({
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-jetbrains',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
   title: 'RMusic',
   description: 'Pemutar musik pribadi Rengga, dengan sumber lagu dari YouTube Music.',
@@ -37,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`dark ${figtreeDisplay.variable} ${figtreeBody.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${figtreeDisplay.variable} ${figtreeBody.variable}`}
       suppressHydrationWarning
     >
       <body

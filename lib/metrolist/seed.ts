@@ -141,11 +141,11 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   thumbnailCornerRadius: 8,
   swipeToChangeTrack: false,
   lyricsAnimationStyle: 'APPLE',
-  lyricsTextPosition: 'CENTER',
+  lyricsTextPosition: 'LEFT',
   lyricsFontSize: 24,
   lyricsLineSpacing: 1.35,
   lyricsProgressiveBlur: false,
-  lyricsNeutralColor: false,
+  lyricsNeutralColor: true,
   lyricsClickToSeek: true,
   lyricsAutoScroll: true,
   lyricsGlobalOffsetMs: 0,
@@ -183,11 +183,11 @@ export const LOCKED_SETTINGS = {
   thumbnailCornerRadius: 8,
   swipeToChangeTrack: false,
   lyricsAnimationStyle: 'APPLE',
-  lyricsTextPosition: 'CENTER',
+  lyricsTextPosition: 'LEFT',
   lyricsFontSize: 24,
   lyricsLineSpacing: 1.35,
   lyricsProgressiveBlur: false,
-  lyricsNeutralColor: false,
+  lyricsNeutralColor: true,
   lyricsClickToSeek: true,
   lyricsAutoScroll: true,
   lyricsGlobalOffsetMs: 0,
@@ -204,80 +204,32 @@ export function lockSettings(settings: PlayerSettings): PlayerSettings {
   return { ...settings, ...LOCKED_SETTINGS };
 }
 
+/**
+ * A fresh install starts empty: no listening history, liked songs, playlists
+ * or searches. SEED_TRACKS stay only as offline fallback content.
+ */
 export function createInitialSeedState(): {
   history: PlayEvent[];
   likedTracks: Track[];
   playlists: UserPlaylist[];
 } {
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-
-  const history: PlayEvent[] = [
-    {
-      track: SEED_TRACKS[0],
-      playCount: 9,
-      lastPlayedAt: now - 2 * 3600 * 1000,
-      firstPlayedAt: now - 14 * day,
-    },
-    {
-      track: SEED_TRACKS[2],
-      playCount: 7,
-      lastPlayedAt: now - 5 * 3600 * 1000,
-      firstPlayedAt: now - 12 * day,
-    },
-    {
-      track: SEED_TRACKS[3],
-      playCount: 5,
-      lastPlayedAt: now - 1 * day,
-      firstPlayedAt: now - 10 * day,
-    },
-    {
-      track: SEED_TRACKS[4],
-      playCount: 6,
-      lastPlayedAt: now - 10 * day,
-      firstPlayedAt: now - 30 * day,
-    },
-    {
-      track: SEED_TRACKS[6],
-      playCount: 4,
-      lastPlayedAt: now - 12 * day,
-      firstPlayedAt: now - 25 * day,
-    },
-    {
-      track: SEED_TRACKS[7],
-      playCount: 5,
-      lastPlayedAt: now - 9 * day,
-      firstPlayedAt: now - 20 * day,
-    },
-  ];
-
-  const likedTracks: Track[] = [
-    SEED_TRACKS[0],
-    SEED_TRACKS[2],
-    SEED_TRACKS[4],
-    SEED_TRACKS[7],
-  ];
-
-  const playlists: UserPlaylist[] = [
-    {
-      id: 'pl-spatial-night',
-      name: 'Night Drive',
-      description: 'Synth-driven midnight essentials curated from your listening flow.',
-      tags: ['Night', 'Synth'],
-      createdAt: now - 7 * day,
-      updatedAt: now - 2 * day,
-      tracks: [SEED_TRACKS[0], SEED_TRACKS[2], SEED_TRACKS[4], SEED_TRACKS[7]],
-    },
-    {
-      id: 'pl-focus-orbit',
-      name: 'Deep Focus Orbit',
-      description: 'Clean electronic textures for late-night coding and study sessions.',
-      tags: ['Focus', 'Chill'],
-      createdAt: now - 5 * day,
-      updatedAt: now - 1 * day,
-      tracks: [SEED_TRACKS[3], SEED_TRACKS[2], SEED_TRACKS[6]],
-    },
-  ];
-
-  return { history, likedTracks, playlists };
+  return { history: [], likedTracks: [], playlists: [] };
 }
+
+/**
+ * Sample data that older builds wrote on first launch. Used once to remove it
+ * from phones that already have it (see purgeLegacySeedData in storage.ts).
+ */
+export const LEGACY_SEED = {
+  playCounts: {
+    [SEED_TRACKS[0].videoId]: 9,
+    [SEED_TRACKS[2].videoId]: 7,
+    [SEED_TRACKS[3].videoId]: 5,
+    [SEED_TRACKS[4].videoId]: 6,
+    [SEED_TRACKS[6].videoId]: 4,
+    [SEED_TRACKS[7].videoId]: 5,
+  } as Record<string, number>,
+  likedIds: [SEED_TRACKS[0], SEED_TRACKS[2], SEED_TRACKS[4], SEED_TRACKS[7]].map((t) => t.videoId),
+  playlistIds: ['pl-spatial-night', 'pl-focus-orbit'],
+  searches: ['Daft Punk', 'The Weeknd', 'Lofi Chill'],
+};

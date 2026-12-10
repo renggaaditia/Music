@@ -5,10 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
-  Flame,
   Play,
-  Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
@@ -29,14 +26,8 @@ const PERIODS: Array<{ id: StatsPeriod; label: string }> = [
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const ARTIST_BAR_COLORS = [
-  'var(--m3-primary)',
-  '#38BDF8',
-  '#A78BFA',
-  '#34D399',
-  '#FBBF24',
-  '#FB7185',
-];
+// Grey steps from light to dark: artists are told apart by rank, not by hue
+const ARTIST_BAR_COLORS = ['#F4F4F5', '#C4C4CC', '#9A9AA3', '#74747C', '#55555C', '#3F3F46'];
 
 export function StatsView() {
   const { history, likedTracks, playlists, playTrack, currentTrack } = useMusic();
@@ -147,8 +138,8 @@ export function StatsView() {
           data-testid="launch-recap-btn"
           className="h-11 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-lg hover:brightness-110 transition-all whitespace-nowrap self-start sm:self-auto"
         >
-          <Sparkles className="w-4 h-4" />
-          <span>Play Year Recap</span>
+          <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+          <span>Putar rekap tahunan</span>
         </button>
       </div>
 
@@ -253,19 +244,12 @@ export function StatsView() {
 
               {/* Artist Breakdown Rows */}
               <div className="space-y-2.5 pt-1">
-                {stats.topArtists.map((artist, idx) => (
+                {stats.topArtists.map((artist) => (
                   <div
                     key={artist.name}
                     className="flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{
-                          backgroundColor:
-                            ARTIST_BAR_COLORS[idx % ARTIST_BAR_COLORS.length],
-                        }}
-                      />
                       <ArtworkImage
                         src={artist.thumbnail}
                         alt={artist.name}
@@ -348,7 +332,7 @@ export function StatsView() {
                     return (
                       <div
                         key={`hr-${hr}`}
-                        title={`${hr}:00 — ${count} plays`}
+                        title={`${hr}:00: ${count} plays`}
                         style={{ height: `${hPct}%` }}
                         className={cn(
                           'w-full rounded-full transition-all',
@@ -387,7 +371,6 @@ export function StatsView() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {podiumSongs.map((item, idx) => {
-                  const isFirst = idx === 0;
                   const active = currentTrack?.videoId === item.track.videoId;
                   return (
                     <button
@@ -396,30 +379,18 @@ export function StatsView() {
                       onClick={() => playTrack(item.track, allTopTracks)}
                       className={cn(
                         'relative overflow-hidden text-left p-4 transition-all group',
-                        isFirst
-                          ? 'rounded-tl-[28px] rounded-tr-[14px] rounded-bl-[14px] rounded-br-[28px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                          : 'rounded-2xl metro-surface hover:bg-[var(--m3-surface-high)]',
-                        active && 'ring-2 ring-[var(--m3-primary)]'
+                        'rounded-[16px] bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-high)]',
+                        active && 'ring-2 ring-white/60'
                       )}
                     >
                       <div className="flex items-center justify-between mb-3">
                         <span
-                          className={cn(
-                            'text-xs font-bold font-mono-nums flex items-center gap-1',
-                            isFirst
-                              ? 'text-[var(--m3-on-primary-container)]'
-                              : 'text-[var(--m3-primary)]'
-                          )}
+                          className="text-[13px] font-bold tabular-nums text-[#A1A1AA]"
                         >
-                          {isFirst ? (
-                            <Trophy className="w-3.5 h-3.5" />
-                          ) : (
-                            <Flame className="w-3.5 h-3.5" />
-                          )}
                           #{idx + 1}
                         </span>
                         <span className="text-xs font-mono-nums opacity-75">
-                          {item.playCount} plays · {item.minutes}m
+                          {item.playCount}× diputar · {item.minutes} mnt
                         </span>
                       </div>
 
@@ -496,7 +467,7 @@ export function StatsView() {
                           {item.track.artist}
                           <span aria-hidden="true"> · </span>
                           <span className="font-mono-nums">
-                            {item.playCount} plays · {item.minutes}m
+                            {item.playCount}× diputar · {item.minutes} mnt
                           </span>
                         </p>
                       </div>

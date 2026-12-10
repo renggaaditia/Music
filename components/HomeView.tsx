@@ -510,6 +510,28 @@ export function HomeView() {
             />
           )}
 
+          {/* Fresh install: nothing played yet, so point to where songs are found */}
+          {keepListening.length === 0 && quickPicks.length === 0 && (
+            <section
+              aria-labelledby="home-empty-heading"
+              className="rounded-[16px] bg-[var(--m3-surface)] px-4 py-5 space-y-3"
+            >
+              <h2 id="home-empty-heading" className="text-[17px] font-bold">
+                Belum ada lagu yang kamu putar
+              </h2>
+              <p className="text-[14px] text-[#A1A1AA] leading-relaxed">
+                Lagu yang sering kamu putar akan muncul di sini. Mulai dari Cari atau Jelajah.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('search')}
+                className="h-11 px-5 rounded-full bg-white text-[#09090B] text-[14px] font-bold hover:bg-white/90 transition-colors"
+              >
+                Cari lagu
+              </button>
+            </section>
+          )}
+
           {/* 3. Simple shelves: cover + title, one look for all */}
           <TrackShelf
             title="Sering kamu putar"

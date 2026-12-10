@@ -16,7 +16,6 @@ import {
   Plus,
   Search,
   Shuffle,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -335,10 +334,7 @@ export function LibraryView() {
           {autoMixes.length > 0 && !localFilter && !selectedTag && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" />
-                  <span>Auto Top Mixes</span>
-                </h2>
+                <h2 className="text-base font-bold tracking-tight text-white">Mix teratas</h2>
                 <button
                   type="button"
                   onClick={() => setTab('stats')}
@@ -490,7 +486,7 @@ export function LibraryView() {
           {filteredPlaylists.length === 0 ? (
             <div className="rounded-[28px] metro-surface p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               {playlists.length === 0
-                ? 'No playlists yet. Create one above to start organizing your tracks.'
+                ? 'Belum ada playlist. Ketik nama di kolom atas lalu tekan Create.'
                 : 'No playlists match your current filter or tag.'}
             </div>
           ) : viewMode === 'grid' ? (

@@ -1,4 +1,4 @@
-import { createInitialSeedState, DEFAULT_SETTINGS } from './seed';
+import { createInitialSeedState, DEFAULT_SETTINGS, LEGACY_SEED } from './seed';
 import type { PlayEvent, PlayerSettings, Track, UserPlaylist } from './types';
 
 const KEYS = {
@@ -8,6 +8,7 @@ const KEYS = {
   SETTINGS: 'sonora_settings_v1',
   SEARCH_HISTORY: 'sonora_search_history_v1',
   SAVED_COLLECTION: 'sonora_saved_collection_v1',
+  SEED_PURGED: 'rmusic_seed_purged_v1',
 };
 
 export interface SavedCollectionItem {
@@ -43,10 +44,12 @@ export function loadLibraryState(): PersistedLibraryState {
     return {
       ...seed,
       settings: DEFAULT_SETTINGS,
-      searchHistory: ['Daft Punk', 'The Weeknd', 'Lofi Chill'],
+      searchHistory: [],
       savedCollection: [],
     };
   }
+
+  purgeLegacySeedData();
 
   const hasExisting =
     window.localStorage.getItem(KEYS.PLAYLISTS) !== null ||
@@ -58,11 +61,11 @@ export function loadLibraryState(): PersistedLibraryState {
     saveLikedTracks(seed.likedTracks);
     savePlaylists(seed.playlists);
     saveSettings(DEFAULT_SETTINGS);
-    saveSearchHistory(['Daft Punk', 'The Weeknd', 'Lofi Chill']);
+    saveSearchHistory([]);
     return {
       ...seed,
       settings: DEFAULT_SETTINGS,
-      searchHistory: ['Daft Punk', 'The Weeknd', 'Lofi Chill'],
+      searchHistory: [],
       savedCollection: [],
     };
   }
@@ -90,13 +93,63 @@ export function loadLibraryState(): PersistedLibraryState {
     },
     searchHistory: safeParse<string[]>(
       window.localStorage.getItem(KEYS.SEARCH_HISTORY),
-      ['Daft Punk', 'The Weeknd', 'Lofi Chill']
+      []
     ),
     savedCollection: safeParse<SavedCollectionItem[]>(
       window.localStorage.getItem(KEYS.SAVED_COLLECTION),
       []
     ),
   };
+}
+
+/**
+ * One-time cleanup for phones that ran an older build, which filled the library
+ * with sample data on first launch. Removes the sample playlists, liked songs
+ * and searches, and subtracts the sample play counts so real plays are kept.
+ */
+function purgeLegacySeedData() {
+  try {
+    const ls = window.localStorage;
+    if (ls.getItem(KEYS.SEED_PURGED)) return;
+    ls.setItem(KEYS.SEED_PURGED, '1');
+
+    const history = safeParse<PlayEvent[] | null>(ls.getItem(KEYS.HISTORY), null);
+    if (history) {
+      const cleaned = history
+        .map((e) => {
+          const seeded = LEGACY_SEED.playCounts[e.track?.videoId];
+          return seeded ? { ...e, playCount: e.playCount - seeded } : e;
+        })
+        .filter((e) => e.playCount > 0);
+      ls.setItem(KEYS.HISTORY, JSON.stringify(cleaned));
+    }
+
+    const liked = safeParse<Track[] | null>(ls.getItem(KEYS.LIKED), null);
+    if (liked) {
+      ls.setItem(
+        KEYS.LIKED,
+        JSON.stringify(liked.filter((t) => !LEGACY_SEED.likedIds.includes(t.videoId)))
+      );
+    }
+
+    const playlists = safeParse<UserPlaylist[] | null>(ls.getItem(KEYS.PLAYLISTS), null);
+    if (playlists) {
+      ls.setItem(
+        KEYS.PLAYLISTS,
+        JSON.stringify(playlists.filter((p) => !LEGACY_SEED.playlistIds.includes(p.id)))
+      );
+    }
+
+    const searches = safeParse<string[] | null>(ls.getItem(KEYS.SEARCH_HISTORY), null);
+    if (searches) {
+      ls.setItem(
+        KEYS.SEARCH_HISTORY,
+        JSON.stringify(searches.filter((q) => !LEGACY_SEED.searches.includes(q)))
+      );
+    }
+  } catch {
+    // storage unavailable: nothing to clean
+  }
 }
 
 export function saveHistory(history: PlayEvent[]) {
