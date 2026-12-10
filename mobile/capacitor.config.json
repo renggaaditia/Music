@@ -3,7 +3,7 @@
   "appName": "Sonara",
   "webDir": "www",
   "server": {
-    "url": "https://sonara-music.vercel.app",
+    "url": "https://music-gules-ten.vercel.app",
     "errorPath": "offline.html",
     "androidScheme": "https"
   },
