@@ -54,6 +54,12 @@ function getNativePlugin(): SonaraMediaPlugin | null {
 
 export function NativeMediaBridge() {
   const {
+    isNowPlayingOpen,
+    setIsNowPlayingOpen,
+    detailTarget,
+    openDetail,
+    activeTab,
+    setActiveTab,
     currentTrack,
     isPlaying,
     currentTime,
@@ -73,6 +79,36 @@ export function NativeMediaBridge() {
     handlersRef.current = { play, pause, togglePlayPause, nextTrack, prevTrack, seekTo };
     timeRef.current = currentTime;
   });
+
+  // Android back button: close what is open, one step at a time. Returns false
+  // when nothing is left to close, so the app goes to the background (music keeps playing).
+  const backRef = useRef({ isNowPlayingOpen, detailTarget, activeTab });
+  useEffect(() => {
+    backRef.current = { isNowPlayingOpen, detailTarget, activeTab };
+  });
+  useEffect(() => {
+    if (!getNativePlugin()) return;
+    const w = window as unknown as { __rmusicBack?: () => boolean };
+    w.__rmusicBack = () => {
+      const state = backRef.current;
+      if (state.isNowPlayingOpen) {
+        setIsNowPlayingOpen(false);
+        return true;
+      }
+      if (state.detailTarget) {
+        openDetail(null);
+        return true;
+      }
+      if (state.activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete w.__rmusicBack;
+    };
+  }, [setIsNowPlayingOpen, openDetail, setActiveTab]);
 
   // Listen for native media buttons.
   useEffect(() => {

@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -34,7 +35,30 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             // Let the YouTube player start the next song without a tap.
             settings.setMediaPlaybackRequiresUserGesture(false);
+            // Keep the page's renderer at full priority while the app is in the
+            // background, so Android does not throttle or kill the player.
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         }
+
+        // Back button: let the page close what is open (Now Playing, a detail view).
+        // If nothing is open, send the app to the background instead of closing it.
+        // Closing the activity would destroy the WebView and stop the music.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                wv.evaluateJavascript(
+                    "(function(){try{return !!(window.__rmusicBack && window.__rmusicBack());}catch(e){return false;}})()",
+                    handled -> {
+                        if (!"true".equals(handled)) moveTaskToBack(true);
+                    }
+                );
+            }
+        });
 
         askNotificationPermission();
         askBatteryOptimizationExemptionOnce();

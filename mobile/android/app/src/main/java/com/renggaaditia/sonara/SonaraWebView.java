@@ -20,12 +20,17 @@ public class SonaraWebView extends CapacitorWebView {
         super(context, attrs);
     }
 
+    // When the app goes to the background Android reports GONE (not INVISIBLE)
+    // for the window. Passing GONE on would hide the page and pause the player,
+    // so the WebView is always told its window is VISIBLE.
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
-        if (visibility != View.GONE) {
-            super.onWindowVisibilityChanged(View.VISIBLE);
-        } else {
-            super.onWindowVisibilityChanged(visibility);
-        }
+        super.onWindowVisibilityChanged(View.VISIBLE);
+    }
+
+    // Same for the view's own visibility changes caused by its parents.
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, changedView == this ? visibility : View.VISIBLE);
     }
 }
