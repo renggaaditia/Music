@@ -44,7 +44,7 @@ public class SonaraMediaPlugin extends Plugin {
     @PluginMethod
     public void update(PluginCall call) {
         PlaybackService.State state = new PlaybackService.State();
-        state.title = call.getString("title", "Sonara");
+        state.title = call.getString("title", "RMusic");
         state.artist = call.getString("artist", "");
         state.album = call.getString("album", "");
         state.artworkUrl = call.getString("artwork", "");

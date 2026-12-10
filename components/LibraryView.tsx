@@ -191,11 +191,12 @@ export function LibraryView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
-            Library
+          {/* On mobile the top bar already shows the page title */}
+          <h1 className="hidden lg:block text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
+            Koleksi
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {playlists.length} playlists · {likedTracks.length} liked · {history.length} played
+          <p className="text-sm text-slate-500 dark:text-slate-400 lg:mt-1">
+            {playlists.length} playlist · {likedTracks.length} disukai · {history.length} diputar
           </p>
         </div>
 

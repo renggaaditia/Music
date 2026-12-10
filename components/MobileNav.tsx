@@ -23,6 +23,19 @@ import {
   registerLiquidGlassFilter,
 } from './LiquidGlassSurface';
 import { useMusic } from './MusicProvider';
+import {
+  RmChevronLeft,
+  RmExplore,
+  RmGear,
+  RmHeart,
+  RmHeartOutline,
+  RmHome,
+  RmHomeOutline,
+  RmLibrary,
+  RmPause,
+  RmPlay,
+  RmSearch,
+} from './RmIcons';
 import type { NavTab } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
 
@@ -31,10 +44,10 @@ const MOBILE_TABS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'search', label: 'Search', icon: Search },
-  { id: 'charts', label: 'Explore', icon: Compass },
-  { id: 'library', label: 'Your Library', icon: Library },
+  { id: 'home', label: 'Beranda', icon: Home },
+  { id: 'search', label: 'Cari', icon: Search },
+  { id: 'charts', label: 'Jelajah', icon: Compass },
+  { id: 'library', label: 'Koleksi', icon: Library },
 ];
 
 const LIQUID_SPRING = {
@@ -50,42 +63,66 @@ interface DragLensState {
   targetIndex: number;
 }
 
+const PAGE_TITLES: Partial<Record<NavTab, string>> = {
+  search: 'Cari',
+  charts: 'Jelajah',
+  library: 'Koleksi',
+  settings: 'Pengaturan',
+};
+
 export function MobileTopBar() {
   const { setActiveTab, activeTab, openDetail, detailTarget } = useMusic();
 
-  // Spotify-style: Home has its own greeting header, so the top bar hides there
+  // Home draws its own header (app icon, mood chips, settings)
   if (activeTab === 'home' && !detailTarget) {
     return <div className="lg:hidden h-3" aria-hidden="true" />;
   }
 
+  const title = detailTarget ? null : PAGE_TITLES[activeTab] ?? 'RMusic';
+
   return (
-    <header className="lg:hidden sticky top-0 z-30 h-[52px] px-3 flex items-center justify-between bg-[var(--m3-bg)]/95">
-      <button
-        type="button"
-        onClick={() => {
-          setActiveTab('home');
-          openDetail(null);
-        }}
-        className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
-      >
-        Sonara
-      </button>
+    <header className="lg:hidden sticky top-0 z-30 h-[60px] px-4 flex items-center gap-3 bg-[var(--m3-bg)]/95">
+      {detailTarget ? (
+        <button
+          type="button"
+          onClick={() => openDetail(null)}
+          aria-label="Kembali"
+          className="w-11 h-11 -ml-2 flex items-center justify-center rounded-full text-white hover:bg-white/10 active:bg-white/15 transition-colors"
+        >
+          <RmChevronLeft className="w-6 h-6" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('home');
+            openDetail(null);
+          }}
+          aria-label="Ke Beranda"
+          className="shrink-0 rounded-[9px]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.png" alt="" width={34} height={34} className="w-[34px] h-[34px] rounded-[9px]" />
+        </button>
+      )}
 
-      {/* Center slot intentionally stays open for the top-center Dynamic Island */}
+      {title && (
+        <h1 className="flex-1 min-w-0 text-[26px] font-extrabold tracking-[-0.03em] text-white truncate">
+          {title}
+        </h1>
+      )}
+      {!title && <div className="flex-1" />}
 
-      <button
-        type="button"
-        onClick={() => setActiveTab('settings')}
-        aria-label="Open settings"
-        className={cn(
-          'min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full transition-colors',
-          activeTab === 'settings'
-            ? 'text-[var(--m3-primary)] bg-[var(--m3-primary-soft)]'
-            : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
-        )}
-      >
-        <Settings className="w-5 h-5" />
-      </button>
+      {activeTab !== 'settings' && (
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          aria-label="Pengaturan"
+          className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-white hover:bg-white/10 active:bg-white/15 transition-colors"
+        >
+          <RmGear className="w-6 h-6" />
+        </button>
+      )}
     </header>
   );
 }
@@ -327,11 +364,17 @@ export function MobileBottomTabs() {
         data-dock-style="default"
         className="lg:hidden fixed inset-x-0 bottom-0 z-40"
       >
-        {/* Spotify-style floating mini player */}
-        {currentTrack && (
-          <div className="px-2 pb-1">
-            <div className="relative max-w-md mx-auto h-[56px] rounded-[8px] bg-[#2A2A2A] shadow-[0_8px_24px_rgba(0,0,0,0.5)] pl-2 pr-1 flex items-center gap-2.5 overflow-hidden">
-              <div className="pointer-events-none absolute left-2 right-2 bottom-0 h-[2px] bg-white/20 rounded-full overflow-hidden">
+        {/* Fade so list content does not fight the glass dock for attention */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[var(--m3-bg)] from-25% to-transparent"
+        />
+
+        <div className="relative px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col gap-2 max-w-md mx-auto">
+          {/* RMusic glass mini player */}
+          {currentTrack && (
+            <div className="rm-glass relative h-[60px] rounded-[22px] pl-[9px] pr-1.5 flex items-center gap-2.5 overflow-hidden">
+              <div className="pointer-events-none absolute left-[18px] right-[18px] bottom-0 h-[2px] bg-white/20 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-white transition-[width] duration-200"
                   style={{ width: `${progress}%` }}
@@ -341,93 +384,99 @@ export function MobileBottomTabs() {
               <button
                 type="button"
                 onClick={handleMiniBarTap}
-                aria-label={`Open Now Playing for ${currentTrack.title}`}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                aria-label={`Buka pemutar: ${currentTrack.title}`}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left h-full"
               >
                 <ArtworkImage
                   src={currentTrack.thumbnail}
-                  alt={currentTrack.title}
-                  className="w-10 h-10 shrink-0"
-                  rounded="rounded-[4px]"
+                  alt=""
+                  className="w-[42px] h-[42px] shrink-0"
+                  rounded="rounded-[9px]"
                   sizeHint="sm"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-bold text-white truncate leading-tight">
+                  <p className="text-[14px] font-bold text-white truncate leading-tight">
                     {currentTrack.title}
                   </p>
-                  <p className="text-[12px] text-[#B3B3B3] truncate leading-tight mt-0.5">
+                  <p className="text-[12.5px] font-medium text-white/80 truncate leading-tight mt-0.5">
                     {currentTrack.artist}
                   </p>
                 </div>
               </button>
 
-              <div className="flex items-center shrink-0">
-                <button
-                  type="button"
-                  onClick={() => toggleLike(currentTrack)}
-                  aria-label={isLiked(currentTrack.videoId) ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
-                  className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform"
-                >
-                  {isLiked(currentTrack.videoId) ? (
-                    <CheckCircle2 className="w-[22px] h-[22px] fill-[var(--m3-primary)] text-[#2A2A2A]" />
-                  ) : (
-                    <PlusCircle className="w-[22px] h-[22px] text-white/90" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePlayIdleOrToggle}
-                  aria-label={isPlaying ? 'Pause' : 'Play'}
-                  className="w-10 h-10 flex items-center justify-center text-white active:scale-90 transition-transform"
-                >
-                  {isBuffering ? (
-                    <Loader2 className="w-[22px] h-[22px] animate-spin" />
-                  ) : isPlaying ? (
-                    <Pause className="w-[22px] h-[22px] fill-current stroke-0" />
-                  ) : (
-                    <Play className="w-[22px] h-[22px] fill-current stroke-0" />
-                  )}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => toggleLike(currentTrack)}
+                aria-pressed={isLiked(currentTrack.videoId)}
+                aria-label={
+                  isLiked(currentTrack.videoId)
+                    ? 'Hapus dari Lagu Disukai'
+                    : 'Simpan ke Lagu Disukai'
+                }
+                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 active:scale-90 transition"
+              >
+                {isLiked(currentTrack.videoId) ? (
+                  <RmHeart className="w-6 h-6 text-[var(--m3-primary)]" />
+                ) : (
+                  <RmHeartOutline className="w-6 h-6 text-white" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handlePlayIdleOrToggle}
+                aria-label={isPlaying ? 'Jeda' : 'Putar'}
+                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-90 transition"
+              >
+                {isBuffering ? (
+                  <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+                ) : isPlaying ? (
+                  <RmPause className="w-6 h-6" />
+                ) : (
+                  <RmPlay className="w-6 h-6" />
+                )}
+              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Spotify-style bottom navigation: fades to black, no pill */}
-        <nav
-          aria-label="Mobile navigation"
-          className="bg-gradient-to-t from-black from-60% to-black/0 pt-4 pb-[env(safe-area-inset-bottom)]"
-        >
-          <div className="max-w-md mx-auto h-[58px] grid grid-cols-4 items-center px-2">
+          {/* RMusic glass tab bar */}
+          <nav
+            aria-label="Navigasi utama"
+            className="rm-glass h-[66px] rounded-[33px] p-[5px] grid grid-cols-4"
+          >
             {MOBILE_TABS.map((tab) => {
-              const Icon = tab.icon;
               const isActive = activeTab === tab.id && !detailTarget;
+              const Icon =
+                tab.id === 'home'
+                  ? isActive
+                    ? RmHome
+                    : RmHomeOutline
+                  : tab.id === 'search'
+                    ? RmSearch
+                    : tab.id === 'charts'
+                      ? RmExplore
+                      : RmLibrary;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => handleSelectTab(tab.id)}
-                  className="flex flex-col items-center justify-center gap-1 h-full active:scale-95 transition-transform"
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'flex flex-col items-center justify-center gap-[3px] rounded-[28px] transition-colors active:scale-95',
+                    isActive
+                      ? 'bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] text-white'
+                      : 'text-white/80 hover:text-white'
+                  )}
                 >
                   <Icon
-                    className={cn(
-                      'w-[24px] h-[24px]',
-                      isActive ? 'text-white stroke-[2.4]' : 'text-[#B3B3B3] stroke-[1.8]'
-                    )}
+                    className={cn('w-6 h-6', isActive && 'text-[var(--m3-primary)]')}
                   />
-                  <span
-                    className={cn(
-                      'text-[10.5px] leading-none',
-                      isActive ? 'font-semibold text-white' : 'font-medium text-[#B3B3B3]'
-                    )}
-                  >
-                    {tab.label}
-                  </span>
+                  <span className="text-[11px] font-semibold leading-none">{tab.label}</span>
                 </button>
               );
             })}
-          </div>
-        </nav>
+          </nav>
+        </div>
       </div>
     );
   }
@@ -606,7 +655,7 @@ export function MobileBottomTabs() {
                   aria-label={
                     currentTrack
                       ? `Open Now Playing for ${currentTrack.title}`
-                      : 'Tidak Diputar — tap to play'
+                      : 'Tidak diputar. Ketuk untuk memutar'
                   }
                   className="relative z-10 flex items-center gap-2.5 min-w-0 flex-1 text-left"
                 >

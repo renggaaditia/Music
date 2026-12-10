@@ -50,7 +50,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Asks once to let Sonara ignore battery optimization, so the phone does not
+     * Asks once to let RMusic ignore battery optimization, so the phone does not
      * stop playback after a while with the screen off. The user can still say no.
      */
     @SuppressLint("BatteryLife")

@@ -370,8 +370,8 @@ export function SettingsView() {
     settings.theme === 'dark'
       ? settings.pureBlack
         ? 'Pure Black AMOLED'
-        : 'Sonara Dark'
-      : 'Sonara Light';
+        : 'RMusic Dark'
+      : 'RMusic Light';
 
   return (
     <div className="space-y-6 pb-10 max-w-4xl mx-auto">
@@ -467,7 +467,7 @@ export function SettingsView() {
                 <div className="min-w-0">
                   <p className="text-[14.5px] font-semibold">Theme Mode</p>
                   <p className="text-[12.5px] opacity-60">
-                    Sonara Material 3 surface styling
+                    RMusic surface styling
                   </p>
                 </div>
               </div>

@@ -36,7 +36,7 @@ function SonoraShell() {
       <div
         className={
           showVideoStage && isNowPlayingOpen
-            ? 'fixed top-20 left-1/2 -translate-x-1/2 z-[55] w-[92vw] max-w-lg aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-black'
+            ? 'fixed top-[calc(72px+env(safe-area-inset-top))] inset-x-6 mx-auto max-w-md z-[55] aspect-video rounded-[22px] overflow-hidden shadow-2xl bg-black'
             : 'fixed bottom-2 right-2 w-[220px] h-[124px] opacity-[0.015] pointer-events-none z-0 overflow-hidden'
         }
         aria-hidden={!showVideoStage || !isNowPlayingOpen}

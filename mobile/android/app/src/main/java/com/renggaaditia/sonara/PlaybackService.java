@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Foreground service that keeps Sonara alive while music plays in the background.
+ * Foreground service that keeps RMusic alive while music plays in the background.
  *
  * It owns:
  *  - a MediaSession, so the lock screen, headset and Bluetooth buttons work;
@@ -44,7 +44,7 @@ public class PlaybackService extends Service {
 
     /** Track info and play state sent from the page. */
     public static class State {
-        public String title = "Sonara";
+        public String title = "RMusic";
         public String artist = "";
         public String album = "";
         public String artworkUrl = "";
@@ -93,7 +93,7 @@ public class PlaybackService extends Service {
         instance = this;
         createChannel();
 
-        mediaSession = new MediaSessionCompat(this, "SonaraSession");
+        mediaSession = new MediaSessionCompat(this, "RMusicSession");
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
             @Override
             public void onPlay() {
@@ -129,7 +129,7 @@ public class PlaybackService extends Service {
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Sonara::Playback");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RMusic::Playback");
             wakeLock.setReferenceCounted(false);
         }
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
@@ -137,7 +137,7 @@ public class PlaybackService extends Service {
             int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
                 : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-            wifiLock = wm.createWifiLock(mode, "Sonara::Stream");
+            wifiLock = wm.createWifiLock(mode, "RMusic::Stream");
             wifiLock.setReferenceCounted(false);
         }
     }
@@ -223,7 +223,7 @@ public class PlaybackService extends Service {
             this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_sonara)
+            .setSmallIcon(R.drawable.ic_stat_rmusic)
             .setContentTitle(state.title)
             .setContentText(state.artist)
             .setSubText(state.album != null && !state.album.isEmpty() ? state.album : null)
@@ -262,7 +262,7 @@ public class PlaybackService extends Service {
         if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID, "Pemutaran musik", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Kontrol musik Sonara di notifikasi dan layar kunci");
+        channel.setDescription("Kontrol musik RMusic di notifikasi dan layar kunci");
         channel.setShowBadge(false);
         nm.createNotificationChannel(channel);
     }

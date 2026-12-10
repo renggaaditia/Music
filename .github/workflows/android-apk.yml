@@ -1,7 +1,7 @@
 name: Build Android APK
 
-# Builds the Sonara Android app (mobile/) and uploads Sonara.apk.
-# Open the finished run in the Actions tab and download "Sonara-APK".
+# Builds the RMusic Android app (mobile/) and uploads RMusic.apk.
+# Open the finished run in the Actions tab and download "RMusic-APK".
 on:
   workflow_dispatch:
   push:
@@ -60,10 +60,10 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonara.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk RMusic.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Sonara-APK
-          path: mobile/Sonara.apk
+          name: RMusic-APK
+          path: mobile/RMusic.apk
           if-no-files-found: error

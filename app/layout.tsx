@@ -25,21 +25,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Sonara — Spatial Music',
-  description:
-    'iOS 27 Liquid Glass YouTube Music web client powered by ytmusic-api and Sonara recommendation & queue engine.',
-  openGraph: {
-    title: 'Sonara — Spatial Music',
-    description:
-      'iOS 27 Liquid Glass YouTube Music web client powered by ytmusic-api and Sonara recommendation & queue engine.',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Sonara — Spatial Music',
-    description:
-      'iOS 27 Liquid Glass YouTube Music web client powered by ytmusic-api and Sonara recommendation & queue engine.',
-  },
+  title: 'RMusic',
+  description: 'Pemutar musik pribadi Rengga, dengan sumber lagu dari YouTube Music.',
 };
 
 export default function RootLayout({
@@ -49,7 +36,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
+      lang="id"
       className={`dark ${figtreeDisplay.variable} ${figtreeBody.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

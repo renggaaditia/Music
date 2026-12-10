@@ -21,6 +21,8 @@ import {
   User,
 } from 'lucide-react';
 import { useMusic } from './MusicProvider';
+import { RmCheckCircle, RmGear, RmHeart, RmPlay, RmPlusCircle } from './RmIcons';
+import { useArtworkColor } from '@/lib/useArtworkColor';
 import { ArtworkImage } from './ArtworkImage';
 import { TrackContextMenu } from './TrackContextMenu';
 import {
@@ -52,13 +54,13 @@ function getGreeting(): string {
 }
 
 const HOME_MOOD_CHIPS = [
-  { id: 'all', label: 'All', query: '' },
-  { id: 'relax', label: 'Relax', query: 'Chill Relax Acoustic Music' },
-  { id: 'energize', label: 'Energize', query: 'Upbeat Energy Dance Pop' },
-  { id: 'focus', label: 'Focus', query: 'Lofi Study Focus Beats' },
-  { id: 'workout', label: 'Workout', query: 'Workout Gym Phonk Hits' },
-  { id: 'commute', label: 'Commute', query: 'Feel Good Road Trip Hits' },
-  { id: 'sad', label: 'Sad', query: 'Sad Ballad Acoustic Songs' },
+  { id: 'all', label: 'Semua', query: '' },
+  { id: 'relax', label: 'Santai', query: 'Chill Relax Acoustic Music' },
+  { id: 'energize', label: 'Semangat', query: 'Upbeat Energy Dance Pop' },
+  { id: 'focus', label: 'Fokus', query: 'Lofi Study Focus Beats' },
+  { id: 'workout', label: 'Olahraga', query: 'Workout Gym Phonk Hits' },
+  { id: 'commute', label: 'Perjalanan', query: 'Feel Good Road Trip Hits' },
+  { id: 'sad', label: 'Galau', query: 'Sad Ballad Acoustic Songs' },
 ];
 
 interface HomePayload {
@@ -152,6 +154,83 @@ function chunkTracks(tracks: Track[], size: number): Track[][] {
   return cols;
 }
 
+function ContinueListeningCard({
+  track,
+  isCurrent,
+  isPlaying,
+  liked,
+  onPlay,
+  onToggleLike,
+  onRadio,
+}: {
+  track: Track;
+  isCurrent: boolean;
+  isPlaying: boolean;
+  liked: boolean;
+  onPlay: () => void;
+  onToggleLike: () => void;
+  onRadio: () => void;
+}) {
+  const { c1, c2 } = useArtworkColor(track.thumbnail);
+  return (
+    <section aria-labelledby="continue-heading" className="space-y-3">
+      <h2 id="continue-heading" className="text-[22px] font-extrabold tracking-[-0.02em]">
+        Lanjut dengar
+      </h2>
+      <div
+        className="rounded-[18px] p-3 flex gap-3.5 transition-colors duration-500"
+        style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
+      >
+        <button
+          type="button"
+          onClick={onPlay}
+          aria-label={`Putar ${track.title}`}
+          className="w-[128px] h-[128px] shrink-0 rounded-[10px] overflow-hidden"
+        >
+          <ArtworkImage src={track.thumbnail} alt="" className="w-full h-full" rounded="" sizeHint="md" />
+        </button>
+        <div className="min-w-0 flex-1 flex flex-col">
+          <p className="text-[12.5px] font-semibold text-white/90 truncate">
+            {isCurrent ? 'Sedang diputar' : 'Lagu'} · {track.artist}
+          </p>
+          <p className="mt-1.5 text-[24px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white line-clamp-3">
+            {track.title}
+          </p>
+          <div className="mt-auto pt-2 flex items-center justify-between">
+            <div className="flex items-center -ml-2">
+              <button
+                type="button"
+                onClick={onToggleLike}
+                aria-pressed={liked}
+                aria-label={liked ? 'Hapus dari Lagu Disukai' : 'Simpan ke Lagu Disukai'}
+                className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors"
+              >
+                {liked ? <RmCheckCircle className="w-6 h-6" /> : <RmPlusCircle className="w-6 h-6" />}
+              </button>
+              <button
+                type="button"
+                onClick={onRadio}
+                aria-label={`Putar radio dari ${track.title}`}
+                className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors"
+              >
+                <Radio className="w-[22px] h-[22px]" aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onPlay}
+              aria-label={isCurrent && isPlaying ? 'Sedang diputar' : `Putar ${track.title}`}
+              className="w-11 h-11 rounded-full bg-white text-[#111] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+            >
+              <RmPlay className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function HomeView() {
   const {
     history,
@@ -163,7 +242,12 @@ export function HomeView() {
     settings,
     setActiveTab,
     startRadio,
+    isLiked,
+    toggleLike,
   } = useMusic();
+
+  // Shown when the home feed cannot load; offers a retry instead of failing silently
+  const [homeError, setHomeError] = useState(false);
 
   const [homeData, setHomeData] = useState<HomePayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,8 +282,10 @@ export function HomeView() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as HomePayload;
       setHomeData(data);
+      setHomeError(false);
     } catch {
-      // keep existing or seeded fallback
+      // keep existing or seeded fallback, and tell the user
+      setHomeError(true);
     } finally {
       setLoading(false);
     }
@@ -216,13 +302,16 @@ export function HomeView() {
         const res = await fetch(`/api/music/home?gl=${settings.region}`, {
           headers,
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setHomeError(true);
+          return;
+        }
         const data = (await res.json()) as HomePayload;
         if (!cancelled) {
           setHomeData(data);
         }
       } catch {
-        // fallback gracefully
+        if (!cancelled) setHomeError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -465,56 +554,27 @@ export function HomeView() {
 
   return (
     <div className="space-y-7 pb-8">
-      {/* Spotify-style header: greeting + icons, then filter chips */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              aria-label="Open settings"
-              className="w-8 h-8 rounded-full bg-[var(--m3-primary)] text-black text-[14px] font-extrabold flex items-center justify-center shrink-0"
-            >
-              S
-            </button>
-            <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight truncate">
-              {greeting}
-            </h1>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refreshHome()}
-              disabled={loading}
-              aria-label="Refresh home feed"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={`w-[21px] h-[21px] ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('search')}
-              aria-label="Search music"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors"
-            >
-              <Search className="w-[22px] h-[22px]" />
-            </button>
-          </div>
-        </div>
-
-        {/* Mood Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      {/* RMusic header: app icon, mood chips, settings */}
+      <div className="flex items-center gap-2.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.png" alt="RMusic" width={34} height={34} className="w-[34px] h-[34px] rounded-[9px] shrink-0" />
+        <div
+          role="group"
+          aria-label="Filter suasana"
+          className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,#000_82%,transparent)]"
+        >
           {HOME_MOOD_CHIPS.map((chip) => {
             const active = selectedMood === chip.id;
             return (
               <button
                 key={chip.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => void handleSelectMood(chip.id, chip.query)}
-                className={`px-4 h-8 rounded-full text-[13px] font-medium shrink-0 transition-colors ${
+                className={`px-[15px] h-[34px] rounded-[17px] text-[13.5px] font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-[var(--m3-primary)] text-black'
-                    : 'bg-white/[0.08] text-white hover:bg-white/[0.14]'
+                    ? 'bg-[var(--m3-primary-container)] text-white'
+                    : 'bg-[var(--m3-surface-high)] text-white hover:bg-white/[0.14]'
                 }`}
               >
                 {chip.label}
@@ -522,14 +582,38 @@ export function HomeView() {
             );
           })}
         </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          aria-label="Pengaturan"
+          className="w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors shrink-0"
+        >
+          <RmGear className="w-6 h-6" />
+        </button>
       </div>
+
+      {/* Error state: feed could not load (offline, or YouTube Music refused) */}
+      {homeError && !loading && (
+        <div role="status" className="rounded-[14px] bg-[var(--m3-surface)] px-4 py-3 flex items-center gap-3">
+          <p className="flex-1 text-[13.5px] text-[#D4D4D8]">
+            Beranda gagal dimuat. Cek koneksi internet, lalu coba lagi.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refreshHome()}
+            className="h-9 px-3.5 rounded-full bg-white text-black text-[13px] font-bold shrink-0 hover:bg-white/90 active:scale-95 transition"
+          >
+            Muat ulang
+          </button>
+        </div>
+      )}
 
       {/* Mood Filtered Results (when a mood chip is selected) */}
       {selectedMood !== 'all' && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[20px] font-bold tracking-tight">
-              {HOME_MOOD_CHIPS.find((c) => c.id === selectedMood)?.label} Mix
+              Mix {HOME_MOOD_CHIPS.find((c) => c.id === selectedMood)?.label}
             </h2>
             {moodTracks && moodTracks.length > 0 && (
               <button
@@ -537,7 +621,7 @@ export function HomeView() {
                 onClick={() => playTrack(moodTracks[0], moodTracks)}
                 className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[12px] font-semibold"
               >
-                <Play className="w-3.5 h-3.5 fill-current" /> Play Mix
+                <Play className="w-3.5 h-3.5 fill-current" /> Putar mix
               </button>
             )}
           </div>
@@ -585,7 +669,7 @@ export function HomeView() {
             </div>
           ) : (
             <div className="rounded-3xl metro-surface p-6 text-[13.5px] opacity-65">
-              No tracks found for this mood right now.
+              Belum ada lagu untuk suasana ini. Coba suasana lain.
             </div>
           )}
         </section>
@@ -594,39 +678,72 @@ export function HomeView() {
       {/* Main Personalized Home Sections */}
       {selectedMood === 'all' && (
         <>
-          {/* 1. Spotify-style quick-access grid (2 columns x 4 rows) */}
-          {speedDial.length > 0 && (
-            <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {speedDial.slice(0, 8).map((track) => {
-                const active = currentTrack?.videoId === track.videoId;
-                return (
-                  <button
-                    key={`sd-${track.videoId}`}
-                    type="button"
-                    onClick={() => playTrack(track, speedDial)}
-                    className="group flex items-center h-14 rounded-[4px] overflow-hidden bg-white/[0.08] hover:bg-white/[0.14] text-left transition-colors active:opacity-80"
+          {/* 1. Quick-access grid: Liked Songs first, then recent tracks */}
+          <section aria-label="Akses cepat" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                openDetail(null);
+                setActiveTab('library');
+              }}
+              className="flex items-center gap-2.5 h-14 rounded-[10px] overflow-hidden bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-high)] text-left transition-colors active:opacity-80"
+            >
+              <span className="w-14 h-14 shrink-0 flex items-center justify-center bg-gradient-to-br from-[#3B8BFF] via-[#1073F6] to-[#0A4FB0] text-white">
+                <RmHeart className="w-6 h-6" />
+              </span>
+              <span className="flex-1 min-w-0 pr-2 text-[13px] font-bold leading-tight text-white line-clamp-2">
+                Lagu Disukai
+              </span>
+            </button>
+            {speedDial.slice(0, 7).map((track) => {
+              const active = currentTrack?.videoId === track.videoId;
+              return (
+                <button
+                  key={`sd-${track.videoId}`}
+                  type="button"
+                  onClick={() => playTrack(track, speedDial)}
+                  aria-label={`Putar ${track.title}`}
+                  className="flex items-center gap-2.5 h-14 rounded-[10px] overflow-hidden bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-high)] text-left transition-colors active:opacity-80"
+                >
+                  <ArtworkImage
+                    src={track.thumbnail}
+                    alt=""
+                    className="w-14 h-14 shrink-0"
+                    rounded="rounded-none"
+                    sizeHint="sm"
+                  />
+                  <span
+                    className={`flex-1 min-w-0 text-[13px] font-bold leading-tight line-clamp-2 ${
+                      active ? 'text-[var(--m3-primary)]' : 'text-white'
+                    }`}
                   >
-                    <ArtworkImage
-                      src={track.thumbnail}
-                      alt={track.title}
-                      className="w-14 h-14 shrink-0"
-                      rounded="rounded-none"
-                      sizeHint="sm"
-                    />
-                    <span
-                      className={`flex-1 min-w-0 px-2.5 text-[12.5px] font-bold leading-tight line-clamp-2 ${
-                        active ? 'text-[var(--m3-primary)]' : 'text-white'
-                      }`}
-                    >
-                      {track.title}
+                    {track.title}
+                  </span>
+                  {active && isPlaying && (
+                    <span aria-label="Sedang diputar" className="mr-2.5 flex items-end gap-[2px] h-3.5 shrink-0">
+                      <i className="w-[3px] h-2 rounded-[1px] bg-[var(--m3-primary)]" />
+                      <i className="w-[3px] h-3.5 rounded-[1px] bg-[var(--m3-primary)]" />
+                      <i className="w-[3px] h-2.5 rounded-[1px] bg-[var(--m3-primary)]" />
                     </span>
-                    {active && isPlaying && (
-                      <span className="mr-2.5 w-1.5 h-1.5 rounded-full bg-[var(--m3-primary)] shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </section>
+                  )}
+                </button>
+              );
+            })}
+          </section>
+
+          {/* 2. Continue listening: the song's own color fills the card (focal point) */}
+          {spotlightTrack && (
+            <ContinueListeningCard
+              track={spotlightTrack}
+              isCurrent={currentTrack?.videoId === spotlightTrack.videoId}
+              isPlaying={isPlaying}
+              liked={isLiked(spotlightTrack.videoId)}
+              onPlay={() =>
+                playTrack(spotlightTrack, quickPicks.length > 0 ? quickPicks : remoteTracks)
+              }
+              onToggleLike={() => toggleLike(spotlightTrack)}
+              onRadio={() => void startRadio(spotlightTrack)}
+            />
           )}
 
           {/* NEW VARIATION 1: Pilihan Teratas untuk Anda (Tall 3-Circle Artist Collage Cards) */}

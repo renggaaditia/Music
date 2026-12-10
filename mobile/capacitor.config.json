@@ -1,6 +1,6 @@
 {
   "appId": "com.renggaaditia.sonara",
-  "appName": "Sonara",
+  "appName": "RMusic",
   "webDir": "www",
   "server": {
     "url": "https://music-gules-ten.vercel.app",

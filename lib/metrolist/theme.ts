@@ -41,6 +41,28 @@ interface AccentPalette {
  * Default seed matches Metrolist's DefaultThemeColor (Material Blue 0xFF4285F4).
  */
 export const METROLIST_ACCENT_PALETTES: Record<AccentPreset, AccentPalette> = {
+  // RMusic brand blue from the logo. Text/icon blue is a touch lighter than the
+  // fill blue so both pass WCAG AA on the near-black background.
+  rmusic: {
+    label: 'RMusic Blue',
+    swatch: '#1073F6',
+    dark: {
+      primary: '#2B82FF',
+      onPrimary: '#FFFFFF',
+      primaryContainer: '#1073F6',
+      onPrimaryContainer: '#FFFFFF',
+      primarySoft: 'rgba(43, 130, 255, 0.16)',
+      ring: 'rgba(43, 130, 255, 0.55)',
+    },
+    light: {
+      primary: '#0B5FD1',
+      onPrimary: '#FFFFFF',
+      primaryContainer: '#1073F6',
+      onPrimaryContainer: '#FFFFFF',
+      primarySoft: 'rgba(11, 95, 209, 0.12)',
+      ring: 'rgba(11, 95, 209, 0.4)',
+    },
+  },
   spotify: {
     label: 'Spotify Green',
     swatch: '#1ED760',
@@ -198,9 +220,9 @@ export function resolveMetrolistTheme(
       ? DYNAMIC_PRESET_ORDER[
           hashVideoId(currentTrack.videoId) % DYNAMIC_PRESET_ORDER.length
         ]
-      : settings.accentPreset || 'spotify';
+      : settings.accentPreset || 'rmusic';
 
-  const palette = METROLIST_ACCENT_PALETTES[activePreset] || METROLIST_ACCENT_PALETTES.spotify;
+  const palette = METROLIST_ACCENT_PALETTES[activePreset] || METROLIST_ACCENT_PALETTES.rmusic;
   const accent = isDark ? palette.dark : palette.light;
 
   const surfaces = isDark
@@ -212,9 +234,9 @@ export function resolveMetrolistTheme(
           border: 'rgba(255, 255, 255, 0.10)',
         }
       : {
-          bg: '#121212',
-          surface: '#1F1F1F',
-          surfaceHigh: '#2A2A2A',
+          bg: '#09090B',
+          surface: '#1A1A1E',
+          surfaceHigh: '#232328',
           border: 'rgba(255, 255, 255, 0.07)',
         }
     : {

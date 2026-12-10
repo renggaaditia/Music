@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
   Clock,
+  Gauge,
   Disc3,
   Heart,
   ListMusic,
@@ -44,6 +45,23 @@ import { PlayerSlider } from './PlayerSlider';
 import { SyncedLyricsView } from './SyncedLyricsView';
 import { formatDuration } from '@/lib/metrolist/lyrics';
 import { cn } from '@/lib/utils';
+import { useArtworkColor } from '@/lib/useArtworkColor';
+import {
+  RmChevronDown,
+  RmChevronLeft,
+  RmHeart,
+  RmHeartOutline,
+  RmLyrics,
+  RmMore,
+  RmNext,
+  RmPause,
+  RmPlay,
+  RmPlus,
+  RmPrev,
+  RmQueue,
+  RmRepeat,
+  RmShuffle,
+} from './RmIcons';
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -93,6 +111,35 @@ export function NowPlayingSheet() {
   const [eqOpen, setEqOpen] = useState(false);
   const [sleepSheetOpen, setSleepSheetOpen] = useState(false);
   const [queueFilter, setQueueFilter] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsWrapRef = useRef<HTMLDivElement | null>(null);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the options menu on a tap outside it or on Escape, and move focus into it when it opens
+  useEffect(() => {
+    if (!toolsOpen) return;
+    toolsMenuRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        toolsWrapRef.current &&
+        !toolsWrapRef.current.contains(target) &&
+        !toolsMenuRef.current?.contains(target)
+      ) {
+        setToolsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setToolsOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [toolsOpen]);
+  const artColors = useArtworkColor(currentTrack?.thumbnail);
   const [pressedControl, setPressedControl] = useState<'prev' | 'play' | 'next' | null>(
     null
   );
@@ -116,574 +163,232 @@ export function NowPlayingSheet() {
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           role="dialog"
           aria-modal="true"
-          aria-label="Now Playing"
+          aria-label="Sedang diputar"
           className="fixed inset-0 z-50 bg-[var(--m3-bg)] flex flex-col overflow-hidden"
         >
-          {/* Multi-Mode Player Background (Blurred Artwork, Solid, Gradient, Animated Gradient, Liquid) */}
-          <PlayerBackground
-            style={settings.playerBackgroundStyle}
-            thumbnail={currentTrack.thumbnail}
-            isPlaying={isPlaying}
-            theme={settings.theme}
+          {/* Song color fills the screen (taken from the cover) */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 transition-[background] duration-700"
+            style={{
+              background: `linear-gradient(180deg, ${artColors.c1} 0%, ${artColors.c1} 44%, ${artColors.c2} 100%)`,
+            }}
           />
 
-          {/* Sheet Top Bar (Zero horizontal clipping on narrow 320px-360px phones) */}
-          <div className="relative z-10 shrink-0 px-3 sm:px-8 pt-3 sm:pt-4 pb-1.5 sm:pb-2 space-y-2 sm:space-y-0">
-            <div className="flex items-center justify-between gap-2">
+          {/* Top bar */}
+          <div className="relative z-20 shrink-0 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1 flex items-center justify-between gap-2 text-white">
+            <button
+              type="button"
+              onClick={() =>
+                nowPlayingTab === 'player'
+                  ? setIsNowPlayingOpen(false)
+                  : setNowPlayingTab('player')
+              }
+              aria-label={nowPlayingTab === 'player' ? 'Tutup pemutar' : 'Kembali ke pemutar'}
+              className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 active:bg-white/15 transition-colors"
+            >
+              {nowPlayingTab === 'player' ? (
+                <RmChevronDown className="w-6 h-6" />
+              ) : (
+                <RmChevronLeft className="w-6 h-6" />
+              )}
+            </button>
+
+            <p className="min-w-0 text-center text-[13.5px] font-bold truncate">
+              {nowPlayingTab === 'player'
+                ? 'Sedang diputar'
+                : nowPlayingTab === 'lyrics'
+                  ? 'Lirik'
+                  : 'Antrean'}
+            </p>
+
+            <div className="relative" ref={toolsWrapRef}>
               <button
                 type="button"
-                onClick={() => setIsNowPlayingOpen(false)}
-                aria-label="Close Now Playing"
-                className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 flex items-center justify-center rounded-full liquid-glass text-slate-800 dark:text-white hover:scale-105 transition-transform"
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-label="Opsi lain"
+                aria-expanded={toolsOpen}
+                aria-haspopup="menu"
+                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 active:bg-white/15 transition-colors"
               >
-                <ChevronDown className="w-5 h-5" />
+                <RmMore className="w-6 h-6" />
               </button>
 
-              {/* Mobile-only compact status label centered cleanly between left & right icons */}
-              <span className="sm:hidden text-xs font-semibold tracking-wide uppercase text-slate-500 dark:text-slate-400 truncate min-w-0 text-center">
-                {nowPlayingTab === 'player'
-                  ? 'Now Playing'
-                  : nowPlayingTab === 'lyrics'
-                  ? 'Synced Lyrics'
-                  : 'Up Next'}
-              </span>
-
-              {/* Desktop / Tablet Segmented View Switch: Playing | Lyrics | Queue */}
-              <div
-                role="tablist"
-                aria-label="Now Playing sections"
-                className="hidden sm:flex items-center gap-1 p-1 rounded-2xl liquid-glass"
-              >
-                {(
-                  [
-                    { id: 'player', label: 'Playing', icon: Disc3 },
-                    { id: 'lyrics', label: 'Lyrics', icon: MessageSquareQuote },
-                    { id: 'queue', label: 'Queue', icon: ListMusic },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = nowPlayingTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setNowPlayingTab(tab.id)}
-                      className={cn(
-                        'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0',
-                        active
-                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setAodOpen(true)}
-                  aria-label="Open Ambient Always-On Display"
-                  title="Ambient Always-On Display"
-                  data-testid="open-aod-btn"
-                  className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 flex items-center justify-center rounded-full liquid-glass text-slate-700 dark:text-slate-200 hover:scale-105 transition-transform"
-                >
-                  <MoonStar className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleBackgroundPopup();
-                    setIsNowPlayingOpen(false);
-                  }}
-                  aria-label="Pop out Dynamic Island"
-                  title="Pop out Dynamic Island for background play"
-                  className={cn(
-                    'w-10 h-10 sm:w-11 sm:h-11 shrink-0 flex items-center justify-center rounded-full transition-colors',
-                    popupMode !== 'off'
-                      ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
-                      : 'liquid-glass text-slate-700 dark:text-slate-200'
-                  )}
-                >
-                  <PictureInPicture2 className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowVideoStage(!showVideoStage)}
-                  aria-label={showVideoStage ? 'Switch to artwork view' : 'Switch to video view'}
-                  className={cn(
-                    'w-10 h-10 sm:w-auto sm:min-h-[44px] sm:px-3.5 shrink-0 flex items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap',
-                    showVideoStage
-                      ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold'
-                      : 'liquid-glass text-slate-700 dark:text-slate-200'
-                  )}
-                >
-                  <Video className="w-4 h-4" />
-                  <span className="hidden sm:inline">Video</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile-only Second Row: Centered Playing | Lyrics | Queue switcher (zero side overflow) */}
-            <div className="flex sm:hidden justify-center">
-              <div
-                role="tablist"
-                aria-label="Now Playing sections mobile"
-                className="inline-flex items-center gap-1 p-1 rounded-2xl liquid-glass max-w-full"
-              >
-                {(
-                  [
-                    { id: 'player', label: 'Playing', icon: Disc3 },
-                    { id: 'lyrics', label: 'Lyrics', icon: MessageSquareQuote },
-                    { id: 'queue', label: 'Queue', icon: ListMusic },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = nowPlayingTab === tab.id;
-                  return (
-                    <button
-                      key={`m-${tab.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setNowPlayingTab(tab.id)}
-                      className={cn(
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0',
-                        active
-                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                          : 'text-slate-600 dark:text-slate-300'
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
 
           {/* Main Sheet Content */}
-          <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-10 py-3 sm:py-4 flex flex-col items-center justify-center">
+          <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col text-white">
             {nowPlayingTab === 'player' && (
-              <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12 items-center my-auto min-w-0">
-                {/* Left Column: Tactile Artwork with Customizable Corner Radius & Swipe-to-Skip Gesture */}
-                <div className="flex flex-col items-center w-full min-w-0">
-                  <motion.div
-                    drag={settings.swipeToChangeTrack ? 'x' : false}
-                    dragConstraints={{ left: 0, right: 0 }}
-                    dragElastic={0.28}
-                    onDragEnd={(_, info) => {
-                      if (!settings.swipeToChangeTrack) return;
-                      if (info.offset.x < -70 || info.velocity.x < -420) {
-                        nextTrack(true);
-                      } else if (info.offset.x > 70 || info.velocity.x > 420) {
-                        prevTrack();
-                      }
-                    }}
-                    animate={{ scale: isPlaying ? 1 : 0.93 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-                    style={{ borderRadius: `${artRadiusPx}px` }}
-                    data-testid="now-playing-artwork"
-                    data-corner-radius={artRadiusPx}
-                    className={cn(
-                      'w-full max-w-[340px] sm:max-w-[380px] aspect-square overflow-hidden shadow-2xl shadow-black/40',
-                      settings.swipeToChangeTrack && 'cursor-grab active:cursor-grabbing touch-pan-y'
-                    )}
-                  >
-                    <ArtworkImage
-                      src={currentTrack.thumbnail}
-                      alt={currentTrack.title}
-                      className="w-full h-full pointer-events-none"
-                      rounded=""
-                      sizeHint="lg"
-                    />
-                  </motion.div>
+              <div className={cn('w-full max-w-md mx-auto flex flex-col min-w-0', !showVideoStage && 'my-auto')}>
+                {/* In video mode the YouTube player (positioned by the page shell) sits in this space */}
+                {showVideoStage && <div aria-hidden="true" className="w-full aspect-video mt-4" />}
+
+                {/* Cover, with swipe left/right to change track */}
+                {!showVideoStage && (
+                <motion.div
+                  drag={settings.swipeToChangeTrack ? 'x' : false}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.28}
+                  onDragEnd={(_, info) => {
+                    if (!settings.swipeToChangeTrack) return;
+                    if (info.offset.x < -70 || info.velocity.x < -420) {
+                      nextTrack(true);
+                    } else if (info.offset.x > 70 || info.velocity.x > 420) {
+                      prevTrack();
+                    }
+                  }}
+                  animate={{ scale: isPlaying ? 1 : 0.94 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                  data-testid="now-playing-artwork"
+                  className={cn(
+                    'w-full max-w-[min(340px,42vh)] mx-auto aspect-square overflow-hidden rounded-[22px] shadow-[0_24px_50px_rgba(0,0,0,0.35)]',
+                    settings.swipeToChangeTrack && 'cursor-grab active:cursor-grabbing touch-pan-y'
+                  )}
+                >
+                  <ArtworkImage
+                    src={currentTrack.thumbnail}
+                    alt={`Sampul ${currentTrack.title}`}
+                    className="w-full h-full pointer-events-none"
+                    rounded=""
+                    sizeHint="lg"
+                  />
+                </motion.div>
+                )}
+
+                {/* Big title: the focal point of the screen */}
+                <h2 className="mt-5 text-[clamp(36px,12vw,52px)] font-extrabold leading-[0.95] tracking-[-0.035em] line-clamp-2 break-words">
+                  {currentTrack.title}
+                </h2>
+                <p className="mt-2.5 text-[20px] font-semibold truncate">{currentTrack.artist}</p>
+                {currentTrack.album?.name && (
+                  <p className="text-[13px] font-medium text-white/85 truncate">
+                    {currentTrack.album.name}
+                  </p>
+                )}
+
+                {/* Seek bar (white on the song color) */}
+                <div
+                  className="mt-4"
+                  style={
+                    {
+                      '--m3-primary': '#FFFFFF',
+                      '--m3-bg': artColors.c1,
+                    } as React.CSSProperties
+                  }
+                >
+                  <PlayerSlider
+                    style={settings.sliderStyle}
+                    currentTime={currentTime}
+                    duration={duration}
+                    isPlaying={isPlaying}
+                    onSeek={seekTo}
+                  />
+                  <div className="flex items-center justify-between text-[12px] font-semibold text-white/90 tabular-nums mt-1">
+                    <span>{formatDuration(currentTime)}</span>
+                    <span>-{formatDuration(remainingSec)}</span>
+                  </div>
                 </div>
 
-                {/* Right Column: Track Meta, Animated Progress Slider & Spatial Controls */}
-                <div className="flex flex-col gap-4 sm:gap-5 w-full max-w-md mx-auto min-w-0">
-                  <div className="flex items-start justify-between gap-2.5 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <h2 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                        {currentTrack.title}
-                      </h2>
-                      <p className="text-base text-slate-600 dark:text-slate-300 mt-1 truncate">
-                        {currentTrack.artist}
-                        {currentTrack.album?.name && (
-                          <>
-                            <span aria-hidden="true"> · </span>
-                            <span className="text-slate-500 dark:text-slate-400">
-                              {currentTrack.album.name}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    </div>
+                {/* Transport: one glass pill */}
+                <div className="rm-glass rm-glass-on-color mt-3 h-20 rounded-[40px] px-3.5 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={toggleShuffle}
+                    aria-label="Acak"
+                    aria-pressed={queueState.shuffle}
+                    className={cn(
+                      'w-12 h-12 rounded-full flex items-center justify-center transition-colors',
+                      queueState.shuffle ? 'bg-white/25 text-white' : 'text-white/85 hover:text-white'
+                    )}
+                  >
+                    <RmShuffle className="w-6 h-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={prevTrack}
+                    aria-label="Sebelumnya"
+                    className="w-12 h-12 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition"
+                  >
+                    <RmPrev className="w-7 h-7" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePlayPause}
+                    aria-label={isPlaying ? 'Jeda' : 'Putar'}
+                    className="w-[66px] h-[66px] rounded-full bg-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+                    style={{ color: artColors.c1 }}
+                  >
+                    {isBuffering ? (
+                      <Loader2 className="w-7 h-7 animate-spin" aria-hidden="true" />
+                    ) : isPlaying ? (
+                      <RmPause className="w-7 h-7" />
+                    ) : (
+                      <RmPlay className="w-7 h-7" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => nextTrack(true)}
+                    aria-label="Berikutnya"
+                    className="w-12 h-12 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition"
+                  >
+                    <RmNext className="w-7 h-7" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cycleRepeat}
+                    aria-label={
+                      queueState.repeat === 'one'
+                        ? 'Ulangi: satu lagu'
+                        : queueState.repeat === 'all'
+                          ? 'Ulangi: semua'
+                          : 'Ulangi: mati'
+                    }
+                    className={cn(
+                      'w-12 h-12 rounded-full flex items-center justify-center transition-colors',
+                      queueState.repeat !== 'off' ? 'bg-white/25 text-white' : 'text-white/85 hover:text-white'
+                    )}
+                  >
+                    <RmRepeat one={queueState.repeat === 'one'} className="w-6 h-6" />
+                  </button>
+                </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => toggleLike(currentTrack)}
-                        aria-label={liked ? 'Unlike track' : 'Like track'}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full active:scale-90 transition-transform"
-                      >
-                        <Heart
-                          className={`w-6 h-6 ${
-                            liked
-                              ? 'fill-[var(--m3-primary)] text-[var(--m3-primary)]'
-                              : 'text-white/80'
-                          }`}
-                        />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openPlaylistPicker(currentTrack)}
-                        aria-label="Add current track to playlist"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-white/80 active:scale-90 transition-transform"
-                      >
-                        <ListPlus className="w-5 h-5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Multi-Style Interactive Scrub Bar (Squiggly, Wavy, Slim, Default) */}
-                  <div className="space-y-1">
-                    <PlayerSlider
-                      style={settings.sliderStyle}
-                      currentTime={currentTime}
-                      duration={duration}
-                      isPlaying={isPlaying}
-                      onSeek={seekTo}
-                    />
-                    <div className="flex items-center justify-between text-xs font-mono-nums text-slate-500 dark:text-slate-400">
-                      <span>{formatDuration(currentTime)}</span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => seekTo(Math.max(0, currentTime - seekStep))}
-                          aria-label={`Rewind ${seekStep} seconds`}
-                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition-colors text-[11px] font-semibold"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>{seekStep}s</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            seekTo(Math.min(Math.max(duration, currentTime + seekStep), currentTime + seekStep))
-                          }
-                          aria-label={`Forward ${seekStep} seconds`}
-                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition-colors text-[11px] font-semibold"
-                        >
-                          <span>{seekStep}s</span>
-                          <RotateCw className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <span>-{formatDuration(remainingSec)}</span>
-                    </div>
-                  </div>
-
-                  {/* Primary Transport Controls: Expressive Elastic Morphing vs Classic */}
-                  {useExpressiveControls ? (
-                    <div
-                      data-testid="v9-expressive-controls"
-                      className="space-y-2.5"
-                    >
-                      <div className="flex items-center gap-2 h-[64px]">
-                        <motion.button
-                          type="button"
-                          onPointerDown={() => setPressedControl('prev')}
-                          onPointerUp={() => setPressedControl(null)}
-                          onPointerLeave={() => setPressedControl(null)}
-                          onClick={prevTrack}
-                          aria-label="Previous track"
-                          animate={{
-                            flexGrow:
-                              pressedControl === 'prev'
-                                ? 1.24
-                                : pressedControl
-                                  ? 0.8
-                                  : 1,
-                          }}
-                          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                          className="h-full basis-0 min-w-[60px] flex items-center justify-center rounded-[22px] metro-surface text-slate-800 dark:text-white hover:brightness-110 active:brightness-95 transition-colors"
-                        >
-                          <SkipBack className="w-6 h-6 fill-current" />
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          onPointerDown={() => setPressedControl('play')}
-                          onPointerUp={() => setPressedControl(null)}
-                          onPointerLeave={() => setPressedControl(null)}
-                          onClick={togglePlayPause}
-                          aria-label={isPlaying ? 'Pause' : 'Play'}
-                          animate={{
-                            flexGrow:
-                              pressedControl === 'play'
-                                ? 1.75
-                                : pressedControl
-                                  ? 1.25
-                                  : 1.5,
-                            borderRadius: isPlaying ? 999 : 22,
-                          }}
-                          transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-                          className="h-full basis-0 min-w-[96px] flex items-center justify-center bg-[var(--m3-primary)] text-[var(--m3-on-primary)] shadow-xl hover:brightness-110"
-                        >
-                          {isBuffering ? (
-                            <Loader2 className="w-7 h-7 animate-spin" />
-                          ) : isPlaying ? (
-                            <Pause className="w-7 h-7 fill-current" />
-                          ) : (
-                            <Play className="w-7 h-7 fill-current ml-0.5" />
-                          )}
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          onPointerDown={() => setPressedControl('next')}
-                          onPointerUp={() => setPressedControl(null)}
-                          onPointerLeave={() => setPressedControl(null)}
-                          onClick={() => nextTrack(true)}
-                          aria-label="Next track"
-                          animate={{
-                            flexGrow:
-                              pressedControl === 'next'
-                                ? 1.24
-                                : pressedControl
-                                  ? 0.8
-                                  : 1,
-                          }}
-                          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                          className="h-full basis-0 min-w-[60px] flex items-center justify-center rounded-[22px] metro-surface text-slate-800 dark:text-white hover:brightness-110 active:brightness-95 transition-colors"
-                        >
-                          <SkipForward className="w-6 h-6 fill-current" />
-                        </motion.button>
-                      </div>
-
-                      <div className="flex items-center justify-between px-1">
-                        <button
-                          type="button"
-                          onClick={toggleShuffle}
-                          aria-label="Toggle shuffle"
-                          aria-pressed={queueState.shuffle}
-                          className={cn(
-                            'h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-semibold transition-colors',
-                            queueState.shuffle
-                              ? 'bg-[var(--m3-primary-soft)] text-[var(--m3-primary)]'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
-                          )}
-                        >
-                          <Shuffle className="w-4 h-4" />
-                          <span>Shuffle</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={cycleRepeat}
-                          aria-label={`Repeat mode: ${queueState.repeat}`}
-                          className={cn(
-                            'h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-semibold transition-colors',
-                            queueState.repeat !== 'off'
-                              ? 'bg-[var(--m3-primary-soft)] text-[var(--m3-primary)]'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
-                          )}
-                        >
-                          {queueState.repeat === 'one' ? (
-                            <Repeat1 className="w-4 h-4" />
-                          ) : (
-                            <Repeat className="w-4 h-4" />
-                          )}
-                          <span>
-                            {queueState.repeat === 'off'
-                              ? 'Repeat'
-                              : queueState.repeat === 'one'
-                                ? 'Repeat One'
-                                : 'Repeat All'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      data-testid="classic-controls"
-                      className="flex items-center justify-between"
-                    >
-                      <button
-                        type="button"
-                        onClick={toggleShuffle}
-                        aria-label="Toggle shuffle"
-                        aria-pressed={queueState.shuffle}
-                        className={cn(
-                          'min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors',
-                          queueState.shuffle
-                            ? 'text-[var(--m3-primary)]'
-                            : 'text-white/80 hover:text-white'
-                        )}
-                      >
-                        <Shuffle className="w-6 h-6" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={prevTrack}
-                        aria-label="Previous track"
-                        className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <SkipBack className="w-8 h-8 fill-current" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={togglePlayPause}
-                        aria-label={isPlaying ? 'Pause' : 'Play'}
-                        className="w-16 h-16 flex items-center justify-center rounded-full bg-white text-black shadow-xl hover:scale-105 active:scale-95 transition-transform"
-                      >
-                        {isBuffering ? (
-                          <Loader2 className="w-7 h-7 animate-spin" />
-                        ) : isPlaying ? (
-                          <Pause className="w-7 h-7 fill-current" />
-                        ) : (
-                          <Play className="w-7 h-7 fill-current ml-0.5" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => nextTrack(true)}
-                        aria-label="Next track"
-                        className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <SkipForward className="w-6 h-6 fill-current" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={cycleRepeat}
-                        aria-label={`Repeat mode: ${queueState.repeat}`}
-                        className={cn(
-                          'min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors',
-                          queueState.repeat !== 'off'
-                            ? 'text-[var(--m3-primary)]'
-                            : 'text-white/80 hover:text-white'
-                        )}
-                      >
-                        {queueState.repeat === 'one' ? (
-                          <Repeat1 className="w-6 h-6" />
-                        ) : (
-                          <Repeat className="w-6 h-6" />
-                        )}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Volume Control */}
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={toggleMute}
-                      aria-label={isMuted ? 'Unmute' : 'Mute'}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    >
-                      {isMuted || volume === 0 ? (
-                        <VolumeX className="w-4 h-4" />
-                      ) : (
-                        <Volume2 className="w-4 h-4" />
-                      )}
-                    </button>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={isMuted ? 0 : volume}
-                      onChange={(e) => setVolume(Number(e.target.value))}
-                      aria-label="Volume"
-                      className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer bg-black/10 dark:bg-white/15 accent-[var(--m3-primary)]"
-                    />
-                  </div>
-
-                  {/* Utility Strip: Radio, Equalizer, Custom Sleep Timer, Playback Speed */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/10">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void startRadio(currentTrack)}
-                        className="h-9 px-3 rounded-xl metro-surface text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-[var(--m3-primary)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <Radio className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                        <span>Radio</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setEqOpen(true)}
-                        data-testid="open-equalizer-btn"
-                        aria-label="Open Audio Equalizer"
-                        className={cn(
-                          'h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0',
-                          (settings.equalizerPreset && settings.equalizerPreset !== 'FLAT') ||
-                            settings.bassBoostEnabled
-                            ? 'bg-[var(--m3-primary-soft)] text-[var(--m3-primary)]'
-                            : 'metro-surface text-slate-700 dark:text-slate-200 hover:text-[var(--m3-primary)]'
-                        )}
-                      >
-                        <Sliders className="w-3.5 h-3.5" />
-                        <span>EQ</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSleepSheetOpen(true)}
-                        data-testid="open-sleep-timer-btn"
-                        aria-label="Configure Sleep Timer"
-                        className={cn(
-                          'h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0',
-                          sleepTimerMinutes !== null || sleepTimerEndOfTrack
-                            ? 'bg-[var(--m3-primary-soft)] text-[var(--m3-primary)]'
-                            : 'metro-surface text-slate-700 dark:text-slate-200 hover:text-[var(--m3-primary)]'
-                        )}
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span className="font-mono-nums">
-                          {sleepTimerEndOfTrack
-                            ? 'End Track'
-                            : sleepTimerMinutes !== null
-                              ? `${sleepTimerMinutes}m`
-                              : 'Sleep'}
-                        </span>
-                      </button>
-
-                      <select
-                        aria-label="Playback speed"
-                        value={settings.playbackRate}
-                        onChange={(e) =>
-                          updateSettings({ playbackRate: Number(e.target.value) })
-                        }
-                        className="h-9 px-2.5 rounded-xl metro-surface text-xs font-mono-nums font-medium text-slate-700 dark:text-slate-200 focus:outline-none"
-                      >
-                        {SPEED_OPTIONS.map((rate) => (
-                          <option
-                            key={rate}
-                            value={rate}
-                            className="bg-white dark:bg-[#1A1B20]"
-                          >
-                            {rate}x
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                {/* Secondary actions */}
+                <div className="mt-3.5 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(currentTrack)}
+                    aria-pressed={liked}
+                    aria-label={liked ? 'Hapus dari Lagu Disukai' : 'Simpan ke Lagu Disukai'}
+                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                  >
+                    {liked ? <RmHeart className="w-6 h-6" /> : <RmHeartOutline className="w-6 h-6" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNowPlayingTab('lyrics')}
+                    aria-label="Lirik"
+                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                  >
+                    <RmLyrics className="w-6 h-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNowPlayingTab('queue')}
+                    aria-label="Antrean"
+                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                  >
+                    <RmQueue className="w-6 h-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPlaylistPicker(currentTrack)}
+                    aria-label="Tambah ke playlist"
+                    className="rm-glass rm-glass-on-color w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+                  >
+                    <RmPlus className="w-6 h-6" />
+                  </button>
                 </div>
               </div>
             )}
@@ -692,10 +397,10 @@ export function NowPlayingSheet() {
               <div className="w-full max-w-2xl h-full flex flex-col py-2 min-h-0">
                 <div className="mb-2 flex items-center justify-between gap-3 shrink-0">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-lg font-bold text-white truncate">
                       {currentTrack.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-xs sm:text-sm text-white/80 truncate">
                       {currentTrack.artist}
                       {lyrics?.source && lyrics.source !== 'none' && (
                         <>
@@ -773,7 +478,7 @@ export function NowPlayingSheet() {
                     </pre>
                   </div>
                 ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 text-slate-500 dark:text-slate-400">
+                  <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 text-white/80">
                     <MessageSquareQuote className="w-8 h-8 opacity-50" />
                     <p className="text-sm">
                       No lyrics available for this track yet.
@@ -787,10 +492,10 @@ export function NowPlayingSheet() {
               <div className="w-full max-w-2xl h-full flex flex-col py-2 min-h-0">
                 <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-lg font-bold text-white">
                       Up Next
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-white/80">
                       {queueState.queue.length} tracks in queue
                       <span aria-hidden="true"> · </span>
                       <span>
@@ -820,7 +525,7 @@ export function NowPlayingSheet() {
                     placeholder="Filter tracks in queue..."
                     aria-label="Filter queue"
                     data-testid="queue-search-input"
-                    className="w-full h-10 pl-10 pr-9 rounded-2xl metro-surface text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--m3-ring)]"
+                    className="w-full h-10 pl-10 pr-9 rounded-2xl metro-surface text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--m3-ring)]"
                   />
                   {queueFilter && (
                     <button
@@ -875,12 +580,12 @@ export function NowPlayingSheet() {
                                   'text-sm font-semibold truncate',
                                   isCurrent
                                     ? 'text-[var(--m3-primary)]'
-                                    : 'text-slate-900 dark:text-white'
+                                    : 'text-white'
                                 )}
                               >
                                 {item.title}
                               </p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              <p className="text-xs text-white/80 truncate">
                                 {item.artist}
                                 {item.duration !== null && (
                                   <>
@@ -929,6 +634,131 @@ export function NowPlayingSheet() {
               </div>
             )}
           </div>
+
+          {/* Options menu: opens as a bottom panel so it never sits under the video */}
+          {toolsOpen && (
+                <>
+                  <div
+                    ref={toolsMenuRef}
+                    role="menu"
+                    aria-label="Opsi pemutar"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setToolsOpen(false);
+                    }}
+                    className="rm-glass absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 max-w-md mx-auto rounded-[22px] p-1.5 text-white !bg-[rgba(18,18,24,0.86)]"
+                  >
+                    {[
+                      {
+                        label: 'Radio dari lagu ini',
+                        detail: null as string | null,
+                        icon: Radio,
+                        onClick: () => void startRadio(currentTrack),
+                      },
+                      {
+                        label: 'Equalizer',
+                        detail:
+                          (settings.equalizerPreset && settings.equalizerPreset !== 'FLAT') ||
+                          settings.bassBoostEnabled
+                            ? 'Aktif'
+                            : null,
+                        icon: Sliders,
+                        onClick: () => setEqOpen(true),
+                      },
+                      {
+                        label: 'Timer tidur',
+                        detail: sleepTimerEndOfTrack
+                          ? 'Akhir lagu'
+                          : sleepTimerMinutes !== null
+                            ? `${sleepTimerMinutes} mnt`
+                            : null,
+                        icon: Clock,
+                        onClick: () => setSleepSheetOpen(true),
+                      },
+                      {
+                        label: 'Kecepatan',
+                        detail: `${settings.playbackRate}x`,
+                        icon: Gauge,
+                        onClick: () => {
+                          const i = SPEED_OPTIONS.indexOf(settings.playbackRate);
+                          updateSettings({
+                            playbackRate: SPEED_OPTIONS[(i + 1) % SPEED_OPTIONS.length] ?? 1,
+                          });
+                        },
+                        keepOpen: true,
+                      },
+                      {
+                        label: showVideoStage ? 'Tampilkan sampul' : 'Tampilkan video',
+                        detail: null,
+                        icon: Video,
+                        onClick: () => setShowVideoStage(!showVideoStage),
+                      },
+                      {
+                        label: 'Layar jam (AOD)',
+                        detail: null,
+                        icon: MoonStar,
+                        onClick: () => setAodOpen(true),
+                      },
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            item.onClick();
+                            if (!('keepOpen' in item)) setToolsOpen(false);
+                          }}
+                          className="w-full h-11 px-3 rounded-[14px] flex items-center gap-3 text-left text-[14px] font-semibold hover:bg-white/10 active:bg-white/15 transition-colors"
+                        >
+                          <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                          <span className="flex-1">{item.label}</span>
+                          {item.detail && (
+                            <span className="text-[12.5px] font-semibold text-white/80 tabular-nums">
+                              {item.detail}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+          {nowPlayingTab !== 'player' && (
+            <div className="relative z-10 shrink-0 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <div className="rm-glass rm-glass-on-color h-16 rounded-[32px] pl-2 pr-3 flex items-center gap-3 text-white">
+                <ArtworkImage
+                  src={currentTrack.thumbnail}
+                  alt=""
+                  className="w-12 h-12 shrink-0"
+                  rounded="rounded-[24px]"
+                  sizeHint="sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-bold truncate">{currentTrack.title}</p>
+                  <p className="text-[12.5px] font-medium text-white/85 truncate">{currentTrack.artist}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={togglePlayPause}
+                  aria-label={isPlaying ? 'Jeda' : 'Putar'}
+                  className="w-11 h-11 rounded-full bg-white flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                  style={{ color: artColors.c1 }}
+                >
+                  {isPlaying ? <RmPause className="w-6 h-6" /> : <RmPlay className="w-6 h-6" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nextTrack(true)}
+                  aria-label="Berikutnya"
+                  className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 hover:bg-white/10 active:scale-90 transition"
+                >
+                  <RmNext className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <AodPlayerOverlay open={aodOpen} onClose={() => setAodOpen(false)} />
           <LyricsShareModal

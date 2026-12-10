@@ -127,7 +127,7 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   theme: 'dark',
   pureBlack: false,
   dynamicColor: false,
-  accentPreset: 'spotify',
+  accentPreset: 'rmusic',
   dockStyle: 'default',
   playerBackgroundStyle: 'GRADIENT',
   sliderStyle: 'SLIM',

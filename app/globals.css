@@ -27,16 +27,16 @@
   .dark {
     color-scheme: dark;
     /* Default Metrolist Material 3 Dark Tonal Tokens */
-    --m3-bg: #121212;
-    --m3-surface: #1F1F1F;
-    --m3-surface-high: #2A2A2A;
+    --m3-bg: #09090B;
+    --m3-surface: #1A1A1E;
+    --m3-surface-high: #232328;
     --m3-border: rgba(255, 255, 255, 0.07);
-    --m3-primary: #1ED760;
-    --m3-on-primary: #000000;
-    --m3-primary-container: #1ED760;
-    --m3-on-primary-container: #000000;
-    --m3-primary-soft: rgba(30, 215, 96, 0.14);
-    --m3-ring: rgba(30, 215, 96, 0.45);
+    --m3-primary: #2B82FF;
+    --m3-on-primary: #FFFFFF;
+    --m3-primary-container: #1073F6;
+    --m3-on-primary-container: #FFFFFF;
+    --m3-primary-soft: rgba(43, 130, 255, 0.16);
+    --m3-ring: rgba(43, 130, 255, 0.55);
     --lyrics-neutral-active: #F8FAFC;
     --lyrics-neutral-inactive: rgba(248, 250, 252, 0.34);
     --lyrics-theme-inactive: rgba(226, 232, 240, 0.32);
@@ -479,6 +479,56 @@
 
 .player-anim-paused {
   animation-play-state: paused;
+}
+
+/* ---------------------------------------------------------------------------
+ * RMusic liquid glass.
+ * Used only on floating controls that sit over content: the mini player and
+ * tab bar on list screens, the transport pill and action buttons on Now Playing.
+ * Content tiles stay solid so the glass always reads as the top layer.
+ * ------------------------------------------------------------------------- */
+@layer components {
+.rm-glass {
+  position: relative;
+  isolation: isolate;
+  background: rgba(30, 30, 36, 0.4);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.rm-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 28%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.06) 100%);
+}
+/* On top of a song-colored background: lighter tint so the color shows through */
+.rm-glass-on-color {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 10px 26px rgba(0, 0, 0, 0.22);
+}
+}
+
+/* Every control shows it can be pressed, and keyboard focus is always visible */
+button:not(:disabled), a[href], select, summary, label[for], [role='button'], [role='tab'] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

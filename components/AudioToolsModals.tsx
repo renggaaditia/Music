@@ -1,6 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+
+/** Closes a sheet with the Escape key while it is open (keyboard users, Android back via keyboard). */
+function useEscapeToClose(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+}
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -32,6 +44,7 @@ export function EqualizerSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  useEscapeToClose(open, onClose);
   const { settings, updateSettings, showToast } = useMusic();
 
   const bands =
@@ -275,6 +288,7 @@ export function SleepTimerSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  useEscapeToClose(open, onClose);
   const {
     sleepTimerMinutes,
     setSleepTimer,

@@ -141,7 +141,7 @@ export function NativeMediaBridge() {
 
     void plugin
       .update({
-        title: currentTrack.title || 'Sonara',
+        title: currentTrack.title || 'RMusic',
         artist: currentTrack.artist || '',
         album: currentTrack.album?.name || '',
         artwork: currentTrack.thumbnail || '',

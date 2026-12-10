@@ -13,14 +13,15 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:windowBackground">@color/sonara_background</item>
+        <item name="android:windowBackground">@color/rmusic_background</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@color/sonara_background</item>
-        <item name="windowSplashScreenBackground">@color/sonara_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_sonara_fg</item>
+        <item name="android:background">@color/rmusic_background</item>
+        <item name="windowSplashScreenBackground">@color/rmusic_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/rmusic_icon_background</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
