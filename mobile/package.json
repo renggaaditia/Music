@@ -1,0 +1,14 @@
+{
+  "name": "sonara-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android shell for Sonara (Capacitor). Loads the deployed Sonara web app and adds background playback.",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1"
+  }
+}

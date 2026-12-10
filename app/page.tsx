@@ -11,6 +11,7 @@ import { LiquidGlassFilterDefs } from '@/components/LiquidGlassSurface';
 import { MiniPlayer } from '@/components/MiniPlayer';
 import { MobileBottomTabs, MobileTopBar } from '@/components/MobileNav';
 import { MusicProvider, useMusic } from '@/components/MusicProvider';
+import { NativeMediaBridge } from '@/components/NativeMediaBridge';
 import { NowPlayingSheet } from '@/components/NowPlayingSheet';
 import { PlaylistPickerModal } from '@/components/PlaylistPickerModal';
 import { SearchView } from '@/components/SearchView';
@@ -44,7 +45,10 @@ function SonoraShell() {
       </div>
 
       {/* iPhone 17 / 18 Dynamic Island & Background Popup Engine */}
-      <DynamicIsland />
+      {/* Spotify-style layout: Dynamic Island only on desktop */}
+      <div className="hidden lg:block">
+        <DynamicIsland />
+      </div>
       <DynamicIslandPopup />
 
       <Sidebar />
@@ -77,6 +81,8 @@ function SonoraShell() {
       <MobileBottomTabs />
       <NowPlayingSheet />
       <PlaylistPickerModal />
+      {/* Android app only: media notification + background playback */}
+      <NativeMediaBridge />
     </div>
   );
 }

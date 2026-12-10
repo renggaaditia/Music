@@ -84,7 +84,7 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type ThemeMode = 'dark' | 'light';
 
-export type AccentPreset = 'metrolist' | 'rose' | 'emerald' | 'violet' | 'amber';
+export type AccentPreset = 'spotify' | 'metrolist' | 'rose' | 'emerald' | 'violet' | 'amber';
 
 export type ContentRegion = 'ID' | 'US' | 'JP' | 'KR' | 'GB';
 

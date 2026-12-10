@@ -1,0 +1,68 @@
+name: Build Android APK
+
+# Builds the Sonara Android app (mobile/) and uploads Sonara.apk.
+# Open the finished run in the Actions tab and download "Sonara-APK".
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor
+        run: npm ci
+
+      # Optional: set a repository variable SONARA_URL (Settings > Secrets and
+      # variables > Actions > Variables) to point the app at another web address.
+      - name: Set web app address
+        if: ${{ vars.SONARA_URL != '' }}
+        env:
+          SONARA_URL: ${{ vars.SONARA_URL }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+            cfg.server.url = process.env.SONARA_URL;
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
+          "
+
+      - name: Sync web shell into Android project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          SONARA_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonara.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonara-APK
+          path: mobile/Sonara.apk
+          if-no-files-found: error

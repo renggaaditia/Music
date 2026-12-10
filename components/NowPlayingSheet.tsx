@@ -294,7 +294,7 @@ export function NowPlayingSheet() {
                     data-testid="now-playing-artwork"
                     data-corner-radius={artRadiusPx}
                     className={cn(
-                      'w-full max-w-[264px] sm:max-w-[360px] aspect-square overflow-hidden shadow-2xl shadow-black/30 ring-1 ring-black/10 dark:ring-white/15',
+                      'w-full max-w-[340px] sm:max-w-[380px] aspect-square overflow-hidden shadow-2xl shadow-black/40',
                       settings.swipeToChangeTrack && 'cursor-grab active:cursor-grabbing touch-pan-y'
                     )}
                   >
@@ -333,13 +333,13 @@ export function NowPlayingSheet() {
                         type="button"
                         onClick={() => toggleLike(currentTrack)}
                         aria-label={liked ? 'Unlike track' : 'Like track'}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full metro-surface hover:scale-105 transition-transform"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full active:scale-90 transition-transform"
                       >
                         <Heart
-                          className={`w-5 h-5 ${
+                          className={`w-6 h-6 ${
                             liked
                               ? 'fill-[var(--m3-primary)] text-[var(--m3-primary)]'
-                              : 'text-slate-600 dark:text-slate-300'
+                              : 'text-white/80'
                           }`}
                         />
                       </button>
@@ -348,7 +348,7 @@ export function NowPlayingSheet() {
                         type="button"
                         onClick={() => openPlaylistPicker(currentTrack)}
                         aria-label="Add current track to playlist"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full metro-surface text-slate-600 dark:text-slate-300 hover:scale-105 transition-transform"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-white/80 active:scale-90 transition-transform"
                       >
                         <ListPlus className="w-5 h-5" />
                       </button>
@@ -526,11 +526,11 @@ export function NowPlayingSheet() {
                         className={cn(
                           'min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors',
                           queueState.shuffle
-                            ? 'text-[var(--m3-primary)] bg-[var(--m3-primary-soft)]'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
+                            ? 'text-[var(--m3-primary)]'
+                            : 'text-white/80 hover:text-white'
                         )}
                       >
-                        <Shuffle className="w-5 h-5" />
+                        <Shuffle className="w-6 h-6" />
                       </button>
 
                       <button
@@ -539,14 +539,14 @@ export function NowPlayingSheet() {
                         aria-label="Previous track"
                         className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                       >
-                        <SkipBack className="w-6 h-6 fill-current" />
+                        <SkipBack className="w-8 h-8 fill-current" />
                       </button>
 
                       <button
                         type="button"
                         onClick={togglePlayPause}
                         aria-label={isPlaying ? 'Pause' : 'Play'}
-                        className="w-16 h-16 flex items-center justify-center rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] shadow-xl hover:scale-105 active:scale-95 transition-transform"
+                        className="w-16 h-16 flex items-center justify-center rounded-full bg-white text-black shadow-xl hover:scale-105 active:scale-95 transition-transform"
                       >
                         {isBuffering ? (
                           <Loader2 className="w-7 h-7 animate-spin" />
@@ -573,14 +573,14 @@ export function NowPlayingSheet() {
                         className={cn(
                           'min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors',
                           queueState.repeat !== 'off'
-                            ? 'text-[var(--m3-primary)] bg-[var(--m3-primary-soft)]'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
+                            ? 'text-[var(--m3-primary)]'
+                            : 'text-white/80 hover:text-white'
                         )}
                       >
                         {queueState.repeat === 'one' ? (
-                          <Repeat1 className="w-5 h-5" />
+                          <Repeat1 className="w-6 h-6" />
                         ) : (
-                          <Repeat className="w-5 h-5" />
+                          <Repeat className="w-6 h-6" />
                         )}
                       </button>
                     </div>

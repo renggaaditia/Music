@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  CheckCircle2,
   Compass,
   Home,
   Library,
@@ -11,6 +12,7 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  PlusCircle,
   Search,
   Settings,
   SkipForward,
@@ -32,7 +34,7 @@ const MOBILE_TABS: Array<{
   { id: 'home', label: 'Home', icon: Home },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'charts', label: 'Explore', icon: Compass },
-  { id: 'library', label: 'Library', icon: Library },
+  { id: 'library', label: 'Your Library', icon: Library },
 ];
 
 const LIQUID_SPRING = {
@@ -49,10 +51,15 @@ interface DragLensState {
 }
 
 export function MobileTopBar() {
-  const { setActiveTab, activeTab, openDetail } = useMusic();
+  const { setActiveTab, activeTab, openDetail, detailTarget } = useMusic();
+
+  // Spotify-style: Home has its own greeting header, so the top bar hides there
+  if (activeTab === 'home' && !detailTarget) {
+    return <div className="lg:hidden h-3" aria-hidden="true" />;
+  }
 
   return (
-    <header className="lg:hidden sticky top-0 z-30 h-[52px] px-3 flex items-center justify-between bg-[var(--m3-bg)]/95 border-b border-[var(--m3-border)]">
+    <header className="lg:hidden sticky top-0 z-30 h-[52px] px-3 flex items-center justify-between bg-[var(--m3-bg)]/95">
       <button
         type="button"
         onClick={() => {
@@ -103,6 +110,8 @@ export function MobileBottomTabs() {
     likedTracks,
     playTrack,
     settings,
+    toggleLike,
+    isLiked,
   } = useMusic();
 
   const isLiquidGlass = settings.dockStyle === 'liquid-glass';
@@ -318,13 +327,13 @@ export function MobileBottomTabs() {
         data-dock-style="default"
         className="lg:hidden fixed inset-x-0 bottom-0 z-40"
       >
-        {/* Lightweight Solid MiniPlayer Strip above bottom nav */}
+        {/* Spotify-style floating mini player */}
         {currentTrack && (
-          <div className="px-2.5 pb-2">
-            <div className="relative max-w-md mx-auto h-[56px] rounded-[18px] metro-surface shadow-lg px-2.5 flex items-center gap-2.5 overflow-hidden">
-              <div className="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] bg-black/5 dark:bg-white/10 rounded-full overflow-hidden">
+          <div className="px-2 pb-1">
+            <div className="relative max-w-md mx-auto h-[56px] rounded-[8px] bg-[#2A2A2A] shadow-[0_8px_24px_rgba(0,0,0,0.5)] pl-2 pr-1 flex items-center gap-2.5 overflow-hidden">
+              <div className="pointer-events-none absolute left-2 right-2 bottom-0 h-[2px] bg-white/20 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[var(--m3-primary)] transition-[width] duration-200"
+                  className="h-full bg-white transition-[width] duration-200"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -339,70 +348,57 @@ export function MobileBottomTabs() {
                   src={currentTrack.thumbnail}
                   alt={currentTrack.title}
                   className="w-10 h-10 shrink-0"
-                  rounded="rounded-[10px]"
+                  rounded="rounded-[4px]"
                   sizeHint="sm"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-semibold text-slate-900 dark:text-white truncate">
+                  <p className="text-[13px] font-bold text-white truncate leading-tight">
                     {currentTrack.title}
                   </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[12px] text-[#B3B3B3] truncate leading-tight mt-0.5">
                     {currentTrack.artist}
                   </p>
                 </div>
               </button>
 
-              <div className="flex items-center gap-0.5 shrink-0">
+              <div className="flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleLike(currentTrack)}
+                  aria-label={isLiked(currentTrack.videoId) ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+                  className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform"
+                >
+                  {isLiked(currentTrack.videoId) ? (
+                    <CheckCircle2 className="w-[22px] h-[22px] fill-[var(--m3-primary)] text-[#2A2A2A]" />
+                  ) : (
+                    <PlusCircle className="w-[22px] h-[22px] text-white/90" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={handlePlayIdleOrToggle}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-slate-900 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 transition-all"
+                  className="w-10 h-10 flex items-center justify-center text-white active:scale-90 transition-transform"
                 >
                   {isBuffering ? (
-                    <Loader2 className="w-[18px] h-[18px] animate-spin" />
+                    <Loader2 className="w-[22px] h-[22px] animate-spin" />
                   ) : isPlaying ? (
-                    <Pause className="w-[18px] h-[18px] fill-current" />
+                    <Pause className="w-[22px] h-[22px] fill-current stroke-0" />
                   ) : (
-                    <Play className="w-[18px] h-[18px] fill-current ml-0.5" />
+                    <Play className="w-[22px] h-[22px] fill-current stroke-0" />
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => nextTrack(true)}
-                  aria-label="Next track"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 transition-all"
-                >
-                  <SkipForward className="w-[17px] h-[17px] fill-current" />
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleBackgroundPopup}
-                  aria-label={
-                    popupMode === 'off'
-                      ? 'Pop out Dynamic Island'
-                      : 'Close Dynamic Island popup'
-                  }
-                  className={cn(
-                    'w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all',
-                    popupMode !== 'off'
-                      ? 'text-[var(--m3-primary)] bg-[var(--m3-primary-soft)]'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
-                  )}
-                >
-                  <PictureInPicture2 className="w-4 h-4" />
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Solid Material 3 Bottom Navigation Bar */}
+        {/* Spotify-style bottom navigation: fades to black, no pill */}
         <nav
           aria-label="Mobile navigation"
-          className="bg-[var(--m3-surface)] border-t border-[var(--m3-border)] pb-[env(safe-area-inset-bottom)]"
+          className="bg-gradient-to-t from-black from-60% to-black/0 pt-4 pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="max-w-md mx-auto h-[64px] grid grid-cols-4 items-center px-2">
+          <div className="max-w-md mx-auto h-[58px] grid grid-cols-4 items-center px-2">
             {MOBILE_TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id && !detailTarget;
@@ -413,27 +409,16 @@ export function MobileBottomTabs() {
                   onClick={() => handleSelectTab(tab.id)}
                   className="flex flex-col items-center justify-center gap-1 h-full active:scale-95 transition-transform"
                 >
-                  <span
+                  <Icon
                     className={cn(
-                      'w-14 h-8 rounded-full flex items-center justify-center transition-colors',
-                      isActive
-                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                        : 'text-slate-600 dark:text-slate-300'
+                      'w-[24px] h-[24px]',
+                      isActive ? 'text-white stroke-[2.4]' : 'text-[#B3B3B3] stroke-[1.8]'
                     )}
-                  >
-                    <Icon
-                      className={cn(
-                        'w-[20px] h-[20px]',
-                        isActive ? 'stroke-[2.3]' : 'stroke-[1.9]'
-                      )}
-                    />
-                  </span>
+                  />
                   <span
                     className={cn(
-                      'text-[11px] leading-none tracking-tight',
-                      isActive
-                        ? 'font-bold text-slate-900 dark:text-white'
-                        : 'font-medium text-slate-500 dark:text-slate-400'
+                      'text-[10.5px] leading-none',
+                      isActive ? 'font-semibold text-white' : 'font-medium text-[#B3B3B3]'
                     )}
                   >
                     {tab.label}

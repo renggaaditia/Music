@@ -1,0 +1,13 @@
+{
+  "appId": "com.renggaaditia.sonara",
+  "appName": "Sonara",
+  "webDir": "www",
+  "server": {
+    "url": "https://sonara-music.vercel.app",
+    "errorPath": "offline.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#121212"
+  }
+}

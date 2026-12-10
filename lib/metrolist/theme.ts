@@ -41,6 +41,26 @@ interface AccentPalette {
  * Default seed matches Metrolist's DefaultThemeColor (Material Blue 0xFF4285F4).
  */
 export const METROLIST_ACCENT_PALETTES: Record<AccentPreset, AccentPalette> = {
+  spotify: {
+    label: 'Spotify Green',
+    swatch: '#1ED760',
+    dark: {
+      primary: '#1ED760',
+      onPrimary: '#000000',
+      primaryContainer: '#1ED760',
+      onPrimaryContainer: '#000000',
+      primarySoft: 'rgba(30, 215, 96, 0.14)',
+      ring: 'rgba(30, 215, 96, 0.45)',
+    },
+    light: {
+      primary: '#1DB954',
+      onPrimary: '#000000',
+      primaryContainer: '#1DB954',
+      onPrimaryContainer: '#000000',
+      primarySoft: 'rgba(29, 185, 84, 0.12)',
+      ring: 'rgba(29, 185, 84, 0.35)',
+    },
+  },
   metrolist: {
     label: 'Sonara Blue',
     swatch: '#4285F4',
@@ -178,24 +198,24 @@ export function resolveMetrolistTheme(
       ? DYNAMIC_PRESET_ORDER[
           hashVideoId(currentTrack.videoId) % DYNAMIC_PRESET_ORDER.length
         ]
-      : settings.accentPreset || 'metrolist';
+      : settings.accentPreset || 'spotify';
 
-  const palette = METROLIST_ACCENT_PALETTES[activePreset] || METROLIST_ACCENT_PALETTES.metrolist;
+  const palette = METROLIST_ACCENT_PALETTES[activePreset] || METROLIST_ACCENT_PALETTES.spotify;
   const accent = isDark ? palette.dark : palette.light;
 
   const surfaces = isDark
     ? settings.pureBlack
       ? {
           bg: '#000000',
-          surface: '#0C0C0F',
-          surfaceHigh: '#16161B',
+          surface: '#121212',
+          surfaceHigh: '#1F1F1F',
           border: 'rgba(255, 255, 255, 0.10)',
         }
       : {
-          bg: '#111216',
-          surface: '#1A1B20',
-          surfaceHigh: '#23252C',
-          border: 'rgba(255, 255, 255, 0.08)',
+          bg: '#121212',
+          surface: '#1F1F1F',
+          surfaceHigh: '#2A2A2A',
+          border: 'rgba(255, 255, 255, 0.07)',
         }
     : {
         bg: '#F7F8FC',

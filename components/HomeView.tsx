@@ -464,35 +464,40 @@ export function HomeView() {
   };
 
   return (
-    <div className="space-y-8 pb-8">
-      {/* Top Greeting Header & Mood Chips */}
-      <div className="space-y-4">
+    <div className="space-y-7 pb-8">
+      {/* Spotify-style header: greeting + icons, then filter chips */}
+      <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight leading-tight truncate">
-              {greeting}
-            </h1>
-            <p className="text-[13px] opacity-60 mt-0.5 truncate">
-              Curated mixes & live YouTube Music picks
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveTab('search')}
-              aria-label="Search music"
-              className="w-10 h-10 rounded-full metro-surface flex items-center justify-center hover:brightness-110 transition-all"
+              onClick={() => setActiveTab('settings')}
+              aria-label="Open settings"
+              className="w-8 h-8 rounded-full bg-[var(--m3-primary)] text-black text-[14px] font-extrabold flex items-center justify-center shrink-0"
             >
-              <Search className="w-[18px] h-[18px]" />
+              S
             </button>
+            <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight truncate">
+              {greeting}
+            </h1>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => void refreshHome()}
               disabled={loading}
               aria-label="Refresh home feed"
-              className="w-10 h-10 rounded-full metro-surface flex items-center justify-center hover:brightness-110 transition-all disabled:opacity-50"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-[17px] h-[17px] ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-[21px] h-[21px] ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('search')}
+              aria-label="Search music"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors"
+            >
+              <Search className="w-[22px] h-[22px]" />
             </button>
           </div>
         </div>
@@ -506,10 +511,10 @@ export function HomeView() {
                 key={chip.id}
                 type="button"
                 onClick={() => void handleSelectMood(chip.id, chip.query)}
-                className={`px-3.5 h-8 rounded-full text-[13px] font-semibold shrink-0 transition-all ${
+                className={`px-4 h-8 rounded-full text-[13px] font-medium shrink-0 transition-colors ${
                   active
-                    ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
-                    : 'metro-surface text-neutral-700 dark:text-neutral-200 hover:brightness-110'
+                    ? 'bg-[var(--m3-primary)] text-black'
+                    : 'bg-white/[0.08] text-white hover:bg-white/[0.14]'
                 }`}
               >
                 {chip.label}
@@ -589,76 +594,38 @@ export function HomeView() {
       {/* Main Personalized Home Sections */}
       {selectedMood === 'all' && (
         <>
-          {/* 1. Editorial Featured Spotlight Banner (Distinct visual anchor) */}
-          {spotlightTrack && (
-            <section
-              className="relative overflow-hidden rounded-[28px] metro-surface p-4 sm:p-5"
-              style={{
-                background: isDarkTheme
-                  ? 'linear-gradient(125deg, color-mix(in srgb, var(--m3-primary) 18%, var(--m3-surface)), var(--m3-surface) 68%)'
-                  : 'linear-gradient(125deg, color-mix(in srgb, var(--m3-primary) 12%, var(--m3-surface)), var(--m3-surface) 70%)',
-              }}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    playTrack(
-                      spotlightTrack,
-                      quickPicks.length > 0 ? quickPicks : remoteTracks
-                    )
-                  }
-                  className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shadow-lg shrink-0 group self-start sm:self-center"
-                >
-                  <ArtworkImage
-                    src={spotlightTrack.thumbnail}
-                    alt={spotlightTrack.title}
-                    className="w-full h-full"
-                  />
-                  <div className="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Play className="w-6 h-6 text-white fill-current" />
-                  </div>
-                </button>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--m3-primary)] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {currentTrack ? 'Continue Session' : 'Daily Spotlight Mix'}
-                  </p>
-                  <h2 className="text-[18px] sm:text-[22px] font-bold tracking-tight truncate">
-                    {spotlightTrack.title}
-                  </h2>
-                  <p className="text-[13.5px] opacity-65 truncate">
-                    {spotlightTrack.artist}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
+          {/* 1. Spotify-style quick-access grid (2 columns x 4 rows) */}
+          {speedDial.length > 0 && (
+            <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {speedDial.slice(0, 8).map((track) => {
+                const active = currentTrack?.videoId === track.videoId;
+                return (
                   <button
+                    key={`sd-${track.videoId}`}
                     type="button"
-                    onClick={() =>
-                      playTrack(
-                        spotlightTrack,
-                        quickPicks.length > 0 ? quickPicks : remoteTracks
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[13px] font-semibold shadow-sm hover:brightness-105 active:scale-[0.98] transition-all"
+                    onClick={() => playTrack(track, speedDial)}
+                    className="group flex items-center h-14 rounded-[4px] overflow-hidden bg-white/[0.08] hover:bg-white/[0.14] text-left transition-colors active:opacity-80"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    {currentTrack?.videoId === spotlightTrack.videoId && isPlaying
-                      ? 'Playing'
-                      : 'Play Mix'}
+                    <ArtworkImage
+                      src={track.thumbnail}
+                      alt={track.title}
+                      className="w-14 h-14 shrink-0"
+                      rounded="rounded-none"
+                      sizeHint="sm"
+                    />
+                    <span
+                      className={`flex-1 min-w-0 px-2.5 text-[12.5px] font-bold leading-tight line-clamp-2 ${
+                        active ? 'text-[var(--m3-primary)]' : 'text-white'
+                      }`}
+                    >
+                      {track.title}
+                    </span>
+                    {active && isPlaying && (
+                      <span className="mr-2.5 w-1.5 h-1.5 rounded-full bg-[var(--m3-primary)] shrink-0" />
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void startRadio(spotlightTrack)}
-                    className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-[13px] font-semibold hover:bg-black/10 dark:hover:bg-white/[0.14] transition-colors"
-                  >
-                    <Radio className="w-4 h-4" />
-                    Radio
-                  </button>
-                </div>
-              </div>
+                );
+              })}
             </section>
           )}
 
@@ -805,54 +772,6 @@ export function HomeView() {
             onPlayTrack={(track, queue) => playTrack(track, queue)}
             onOpenShelfItem={handleShelfItemClick}
           />
-
-          {/* 3. Speed Dial (Compact 2×4 Metrolist Quick Launch Grid) */}
-          {speedDial.length > 0 && (
-            <section className="space-y-3 cv-auto">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[19px] font-bold tracking-tight">
-                  Speed Dial
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => playTrack(speedDial[0], speedDial)}
-                  className="text-[12.5px] font-semibold text-[var(--m3-primary)] hover:underline"
-                >
-                  Play all
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                {speedDial.map((track) => {
-                  const active = currentTrack?.videoId === track.videoId;
-                  return (
-                    <button
-                      key={`sd-${track.videoId}`}
-                      type="button"
-                      onClick={() => playTrack(track, speedDial)}
-                      className={`group relative overflow-hidden rounded-2xl aspect-[16/10] sm:aspect-square text-left transition-transform active:scale-[0.98] ${
-                        active ? 'ring-2 ring-[var(--m3-primary)]' : ''
-                      }`}
-                    >
-                      <ArtworkImage
-                        src={track.thumbnail}
-                        alt={track.title}
-                        className="w-full h-full group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3">
-                        <p className="text-[13px] font-bold text-white leading-tight truncate">
-                          {track.title}
-                        </p>
-                        <p className="text-[11px] text-white/75 truncate mt-0.5">
-                          {track.artist}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
 
           {/* NEW VARIATION 3: Album & Essentials Pilihan (Split-Top Essentials + Large Square Showcase) */}
           <EssentialsAndAlbumsSection

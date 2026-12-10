@@ -27,16 +27,16 @@
   .dark {
     color-scheme: dark;
     /* Default Metrolist Material 3 Dark Tonal Tokens */
-    --m3-bg: #111216;
-    --m3-surface: #1A1B20;
-    --m3-surface-high: #23252C;
-    --m3-border: rgba(255, 255, 255, 0.08);
-    --m3-primary: #A8C7FA;
-    --m3-on-primary: #062E6F;
-    --m3-primary-container: #0842A0;
-    --m3-on-primary-container: #D3E3FD;
-    --m3-primary-soft: rgba(168, 199, 250, 0.14);
-    --m3-ring: rgba(168, 199, 250, 0.45);
+    --m3-bg: #121212;
+    --m3-surface: #1F1F1F;
+    --m3-surface-high: #2A2A2A;
+    --m3-border: rgba(255, 255, 255, 0.07);
+    --m3-primary: #1ED760;
+    --m3-on-primary: #000000;
+    --m3-primary-container: #1ED760;
+    --m3-on-primary-container: #000000;
+    --m3-primary-soft: rgba(30, 215, 96, 0.14);
+    --m3-ring: rgba(30, 215, 96, 0.45);
     --lyrics-neutral-active: #F8FAFC;
     --lyrics-neutral-inactive: rgba(248, 250, 252, 0.34);
     --lyrics-theme-inactive: rgba(226, 232, 240, 0.32);
@@ -45,8 +45,8 @@
   .dark.pure-black {
     /* Metrolist AMOLED Pure Black Overrides */
     --m3-bg: #000000;
-    --m3-surface: #0C0C0F;
-    --m3-surface-high: #16161B;
+    --m3-surface: #121212;
+    --m3-surface-high: #1F1F1F;
     --m3-border: rgba(255, 255, 255, 0.10);
   }
 

@@ -271,7 +271,7 @@ test('Metrolist theme resolver supports Pure Black AMOLED, Light mode, and Dynam
     { videoId: 'fHI8X4OXluQ', title: 'Blinding Lights' }
   );
   assert.equal(dynamicTrackA.activePreset, dynamicTrackB.activePreset);
-  assert.equal(dynamicTrackA.tokens.bg, '#111216');
+  assert.equal(dynamicTrackA.tokens.bg, '#121212');
 });
 
 test('Background popup strategy cascade, visibility recovery, drift correction & Media Session clamping', () => {

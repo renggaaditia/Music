@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from 'next/font/google';
+import { Figtree, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
-const plusJakarta = Plus_Jakarta_Sans({
+// Figtree: geometric sans close to the Spotify look, used for headings and body
+const figtreeDisplay = Figtree({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: ['500', '600', '700', '800'],
   variable: '--font-jakarta',
   display: 'swap',
 });
 
-const dmSans = DM_Sans({
+const figtreeBody = Figtree({
   subsets: ['latin'],
-  weight: ['400', '500', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-dm-sans',
   display: 'swap',
 });
@@ -49,7 +50,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${figtreeDisplay.variable} ${figtreeBody.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body

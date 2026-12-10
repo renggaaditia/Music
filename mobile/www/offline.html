@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sonara — Offline</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #121212; color: #fff; font-family: system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+    h1 { font-size: 22px; margin: 0; }
+    p { color: #b3b3b3; margin: 0; font-size: 15px; }
+    button { background: #1ed760; color: #000; border: 0; border-radius: 999px; padding: 12px 28px; font-size: 15px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Tidak ada koneksi</h1>
+  <p>Sonara butuh internet untuk memutar musik.</p>
+  <button onclick="location.href = (window.SONARA_URL || '/')">Coba lagi</button>
+</body>
+</html>
