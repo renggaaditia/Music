@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.renggaaditia.sonara"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode (System.getenv("SONARA_VERSION_CODE") ?: "1").toInteger()
-        versionName "1.0." + (System.getenv("SONARA_VERSION_CODE") ?: "1")
+        versionCode((System.getenv("SONARA_VERSION_CODE") ?: "1").toInteger())
+        versionName("1.0." + (System.getenv("SONARA_VERSION_CODE") ?: "1"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
