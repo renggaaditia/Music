@@ -38,6 +38,7 @@ import {
   type EndReason,
   type ListeningSession,
 } from '@/lib/reco/activity';
+import { resetProfile } from '@/lib/reco/profile';
 import type { PlaySource } from '@/lib/reco/types';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
@@ -1381,6 +1382,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setHistory([]);
     saveHistory([]);
     clearActivityLog();
+    resetProfile();
     showToast('Listening history cleared');
   }, [showToast]);
 
@@ -1438,6 +1440,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         }
         if (Array.isArray(parsed.activity)) {
           replaceActivityLog(sanitizeLog(parsed.activity));
+          resetProfile();
         }
         if (Array.isArray(parsed.likedTracks)) {
           const validLiked = parsed.likedTracks as Track[];

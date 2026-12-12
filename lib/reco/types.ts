@@ -85,6 +85,9 @@ export interface TasteProfile {
   events: number;
   /** Timestamp of the last folded event, to resume incremental updates. */
   lastT: number;
+  /** How many folded events share the timestamp `lastT` (several events can
+   *  happen in the same millisecond, e.g. play + repeat). */
+  lastN: number;
   tracks: Record<string, DecayingScore>;
   artists: Record<ArtistKey, DecayingScore>;
   tags: Record<string, DecayingScore>;
@@ -92,7 +95,7 @@ export interface TasteProfile {
   trackSkips: Record<string, DecayingScore>;
   artistSkips: Record<ArtistKey, DecayingScore>;
   /** Most recent plays, newest first, for anti-repeat windows. */
-  recent: Array<{ v: string; a: ArtistKey[]; t: number; core: string }>;
+  recent: Array<{ v: string; a: ArtistKey[]; t: number }>;
 }
 
 /** Scoring factors. `null` means "no real data", never a made-up value. */
