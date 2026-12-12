@@ -44,6 +44,8 @@ export interface ListeningSession {
   durationSec: number | null;
   /** True once a `complete` event was emitted for this session. */
   completed: boolean;
+  /** The label the track was found under (a Vibes card, a mood chip), when it has one. */
+  ctx?: string;
 }
 
 /** Last time each track started, used to spot repeats. */
@@ -64,13 +66,15 @@ export function startSession(
   src: PlaySource,
   log: ActivityEvent[],
   now: number,
-  config: RecoConfig = DEFAULT_RECO_CONFIG
+  config: RecoConfig = DEFAULT_RECO_CONFIG,
+  ctx?: string
 ): { session: ListeningSession; events: ActivityEvent[] } {
   const a = artistKeysOf(track);
-  const events: ActivityEvent[] = [{ t: now, type: 'play', v: track.videoId, a, src }];
+  const label = ctx ? { ctx } : {};
+  const events: ActivityEvent[] = [{ t: now, type: 'play', v: track.videoId, a, src, ...label }];
   const prev = lastPlayAt(log, track.videoId);
   if (prev !== null && now - prev <= config.playOutcome.repeatWindowMs) {
-    events.push({ t: now, type: 'repeat', v: track.videoId, a, src });
+    events.push({ t: now, type: 'repeat', v: track.videoId, a, src, ...label });
   }
   return {
     session: {
@@ -81,6 +85,7 @@ export function startSession(
       maxPosSec: 0,
       durationSec: track.duration && track.duration > 0 ? track.duration : null,
       completed: false,
+      ...label,
     },
     events,
   };
@@ -120,6 +125,7 @@ function completeEvent(s: ListeningSession, now: number): ActivityEvent {
     a: s.a,
     src: s.src,
     ms: Math.round(s.maxPosSec * 1000),
+    ...(s.ctx ? { ctx: s.ctx } : {}),
   };
 }
 
@@ -154,6 +160,7 @@ export function endSession(
       a: session.a,
       src: session.src,
       ms: Math.round(listenedMs),
+      ...(session.ctx ? { ctx: session.ctx } : {}),
     },
   ];
 }

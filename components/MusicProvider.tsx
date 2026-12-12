@@ -13,6 +13,7 @@ import {
   advanceQueue,
   appendRadioContinuation,
   appendToQueue,
+  appendToQueueEnd,
   createQueueState,
   cycleRepeatMode,
   getCurrentTrack,
@@ -40,11 +41,20 @@ import {
   type ListeningSession,
 } from '@/lib/reco/activity';
 import { recentFromHistory, screenRadio, skipsFromProfile } from '@/lib/reco/antiRepeat';
+import { DEFAULT_RECO_CONFIG } from '@/lib/reco/config';
 import { getProfile, resetProfile } from '@/lib/reco/profile';
 import { fetchRadio } from '@/lib/reco/radio';
+import {
+  clearRecHistory,
+  getRecHistory,
+  recordRecommendationOutcomes,
+  recordRecommended,
+  replaceRecHistory,
+} from '@/lib/reco/recHistory';
 import { shuffleForQueue, shuffleSource } from '@/lib/reco/shuffleTaste';
-import { buildMeta, clearTrackCache, getTrackCache } from '@/lib/reco/trackCache';
-import type { PlaySource } from '@/lib/reco/types';
+import { pickRecommendations } from '@/lib/reco/smartQueue';
+import { buildMeta, clearTrackCache, getTrackCache, topTag } from '@/lib/reco/trackCache';
+import type { ActivityEvent, PlaySource } from '@/lib/reco/types';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
   loadLibraryState,
@@ -170,6 +180,8 @@ interface MusicContextValue {
   cycleRepeat: () => void;
   startRadio: (track: Track) => Promise<void>;
   jumpToQueueIndex: (idx: number) => void;
+  /** Video ids the smart queue added to the queue. */
+  recommendedIds: ReadonlySet<string>;
 
   // Lyrics
   lyrics: LyricsPayload | null;
@@ -220,6 +232,12 @@ export function useMusic(): MusicContextValue {
   return ctx;
 }
 
+/** Records play, complete and skip events, and what they mean for songs the smart queue added. */
+function recordListening(events: ActivityEvent[]): void {
+  recordActivity(events);
+  recordRecommendationOutcomes(events);
+}
+
 export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTabState] = useState<NavTab>('home');
@@ -261,7 +279,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const lastLoadedVideoIdRef = useRef<string | null>(null);
   const nextTrackRef = useRef<(manual?: boolean) => void>(() => {});
   const markNaturalEndRef = useRef<() => void>(() => {});
-  const radioFetchingRef = useRef<string | null>(null);
 
   // Background playback refs
   const userPausedRef = useRef(false);
@@ -284,6 +301,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const pendingSourceRef = useRef<PlaySource | null>(null);
   /** Tracks that came from YouTube radio continuation. */
   const radioIdsRef = useRef<Set<string>>(new Set());
+  /** Tracks the smart queue added (lib/reco/smartQueue.ts), so their plays are labelled and the queue can show it. */
+  const recommendedIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const [recommendedIds, setRecommendedIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Why the current track is about to stop; 'user' unless the player says otherwise. */
   const endReasonRef = useRef<EndReason>('user');
   const queueStateRef = useRef(queueState);
@@ -302,15 +322,19 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     endReasonRef.current = 'user';
     const src: PlaySource =
       pendingSourceRef.current ??
-      (radioIdsRef.current.has(track.videoId)
-        ? 'radio'
-        : queueStateRef.current.shuffle
-          ? shuffleSource()
-          : 'queue');
+      (recommendedIdsRef.current.has(track.videoId)
+        ? 'recommendation'
+        : radioIdsRef.current.has(track.videoId)
+          ? 'radio'
+          : queueStateRef.current.shuffle
+            ? shuffleSource()
+            : 'queue');
     pendingSourceRef.current = null;
-    const started = startSession(track, src, getActivityLog().concat(events), now);
+    // The label a track was found under (a Vibes card, a mood chip) goes on its plays
+    const label = topTag(getTrackCache().get(track.videoId));
+    const started = startSession(track, src, getActivityLog().concat(events), now, undefined, label);
     listenSessionRef.current = started.session;
-    recordActivity(events.concat(started.events));
+    recordListening(events.concat(started.events));
   }, []);
 
   /** The track reached its end by itself. Repeat-one replays the same track,
@@ -356,6 +380,81 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       metaOf: (track) => cache.get(track.videoId) ?? buildMeta(track, now),
     });
   }, []);
+
+  /**
+   * Smart queue (lib/reco/smartQueue.ts). Called when the queue is nearly out:
+   * asks for the radio of the playing track (cached for 24 hours, one request
+   * at most), adds the lists already cached for the last tracks and what the
+   * cache knows about the favourite artists, and appends the songs it picks to
+   * the end of the queue. Nothing in the queue moves.
+   */
+  const runSmartQueue = useCallback(async (seed: Track, cancelled: () => boolean) => {
+    const config = DEFAULT_RECO_CONFIG;
+    const cache = getTrackCache();
+    let own: Track[] = [];
+    try {
+      own = (await fetchRadio(seed, settingsRef.current.region)).tracks;
+    } catch {
+      // no radio this time: cached lists and the profile still give candidates
+    }
+    if (cancelled()) return;
+
+    // Filled meanwhile (the user added songs, or a radio was started by hand)
+    const state = queueStateRef.current;
+    if (state.queue.length - 1 - state.currentIndex > config.smartQueue.triggerRemaining) return;
+
+    const now = Date.now();
+    const history = historyRef.current;
+    const lately = [...history]
+      .sort((a, b) => b.lastPlayedAt - a.lastPlayedAt)
+      .map((h) => h.track)
+      .filter((t) => t.videoId !== seed.videoId)
+      .slice(0, Math.max(0, config.smartQueue.seedTracks - 1));
+    const { picks } = pickRecommendations({
+      now,
+      current: seed,
+      queue: state.queue,
+      radios: [
+        { seed, tracks: own },
+        ...lately.map((t) => ({ seed: t, tracks: cache.getRadio(t.videoId, { now }) ?? [] })),
+      ],
+      pool: cache.all(),
+      metaOf: (track) => cache.get(track.videoId) ?? buildMeta(track, now),
+      profile: getProfile(),
+      history,
+      lately,
+      hideVideos: settingsRef.current.hideVideoSongs,
+    });
+    if (picks.length === 0) return;
+
+    recommendedIdsRef.current = new Set([...recommendedIdsRef.current, ...picks.map((p) => p.track.videoId)]);
+    setRecommendedIds(recommendedIdsRef.current);
+    recordRecommended(picks, now);
+    setQueueState((prev) => appendToQueueEnd(prev, picks.map((p) => p.track)));
+  }, []);
+
+  // When a song starts and the queue is nearly out, let the smart queue fill it
+  const playingId = currentTrack?.videoId;
+  useEffect(() => {
+    if (!playingId || !settings.autoContinueRadio) return;
+    const state = queueStateRef.current;
+    const seed = getCurrentTrack(state);
+    if (!seed || seed.videoId !== playingId) return;
+    const { triggerRemaining, delayAfterStartMs } = DEFAULT_RECO_CONFIG.smartQueue;
+    const remaining = state.queue.length - 1 - state.currentIndex;
+    if (remaining > triggerRemaining) return;
+
+    let cancelled = false;
+    // Nothing is waiting: go at once, so "next" is never a dead end.
+    // Otherwise wait, so skipping through songs quickly does not cost requests.
+    const timer = setTimeout(() => {
+      void runSmartQueue(seed, () => cancelled);
+    }, remaining <= 0 ? 0 : delayAfterStartMs);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [playingId, settings.autoContinueRadio, runSmartQueue]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -712,27 +811,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) setLyricsLoading(false);
       }
 
-      // Metrolist Auto-Continue Radio: prefetch Up Nexts when near end of queue
-      const remaining = queueState.queue.length - 1 - queueState.currentIndex;
-      if (
-        settings.autoContinueRadio &&
-        remaining <= 1 &&
-        radioFetchingRef.current !== currentTrack.videoId
-      ) {
-        radioFetchingRef.current = currentTrack.videoId;
-        try {
-          // Cached for 24 h, retried once, never sample tracks (lib/reco/radio.ts)
-          const { tracks } = await fetchRadio(currentTrack, settings.region);
-          if (!cancelled && tracks.length > 0) {
-            markRadioTracks(tracks);
-            setQueueState((prev) =>
-              appendRadioContinuation(prev, tracks, settings, 12, screenRadioTracks)
-            );
-          }
-        } catch {
-          // ignore network errors for background radio fetch
-        }
-      }
     };
 
     void syncTrackData();
@@ -1004,7 +1082,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     if (!session || !currentTrack || session.v !== currentTrack.videoId) return;
     const res = updateProgress(session, currentTime, duration || null, Date.now());
     listenSessionRef.current = res.session;
-    recordActivity(res.events);
+    recordListening(res.events);
   }, [currentTime, duration, currentTrack]);
 
   const prevTrack = useCallback(() => {
@@ -1417,6 +1495,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setHistory([]);
     saveHistory([]);
     clearActivityLog();
+    clearRecHistory();
     resetProfile();
     clearTrackCache();
     showToast('Listening history cleared');
@@ -1455,6 +1534,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       searchHistory,
       settings,
       activity: getActivityLog(),
+      recommendations: getRecHistory(),
     };
     return JSON.stringify(payload, null, 2);
   }, [history, likedTracks, playlists, savedCollection, searchHistory, settings]);
@@ -1477,6 +1557,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.activity)) {
           replaceActivityLog(sanitizeLog(parsed.activity));
           resetProfile();
+        }
+        if (Array.isArray(parsed.recommendations)) {
+          replaceRecHistory(parsed.recommendations);
         }
         if (Array.isArray(parsed.likedTracks)) {
           const validLiked = parsed.likedTracks as Track[];
@@ -1565,6 +1648,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     cycleRepeat,
     startRadio,
     jumpToQueueIndex,
+    recommendedIds,
     lyrics,
     lyricsLoading,
     history,

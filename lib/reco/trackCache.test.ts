@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_RECO_CONFIG, type RecoConfig } from './config';
-import { CO_MAX, TRACK_CACHE_KEY, TrackCache } from './trackCache';
+import { CO_MAX, TRACK_CACHE_KEY, TrackCache, topTag } from './trackCache';
 import type { Track } from '@/lib/metrolist/types';
 
 const HOUR = 60 * 60 * 1000;
@@ -245,4 +245,34 @@ test('without storage the cache works in memory', () => {
   const cache = new TrackCache({ saveDelayMs: 0 });
   cache.recordRadio(track('seed'), [track('a')], T0);
   assert.equal(cache.size, 2);
+});
+
+test('topTag gives the label seen most often, the first one on a tie, and nothing without labels', () => {
+  const { cache } = makeCache();
+  cache.remember([track('a'), track('b')], { tag: 'vibe:pop', now: T0 });
+  cache.remember([track('a')], { tag: 'mood:relax', now: T0 + 1 });
+  cache.remember([track('a')], { tag: 'mood:relax', now: T0 + 2 });
+  cache.remember([track('b')], { tag: 'mood:focus', now: T0 + 3 });
+  cache.remember([track('c')], { now: T0 + 4 });
+
+  assert.equal(topTag(cache.get('a')), 'mood:relax');
+  assert.equal(topTag(cache.get('b')), 'vibe:pop');
+  assert.equal(topTag(cache.get('c')), undefined);
+  assert.equal(topTag(undefined), undefined);
+});
+
+test('all() lists every cached track with what is known about it', () => {
+  const { cache, store } = makeCache();
+  assert.deepEqual(cache.all(), []);
+  cache.remember([track('a'), track('b')], { tag: 'vibe:pop', now: T0 });
+  cache.recordRadio(track('seed'), [track('c')], T0 + 1);
+
+  const ids = cache.all().map((m) => m.track.videoId).sort();
+  assert.deepEqual(ids, ['a', 'b', 'c', 'seed']);
+  assert.deepEqual(cache.all().find((m) => m.track.videoId === 'a')?.tags, { 'vibe:pop': 1 });
+
+  // and after loading from storage again
+  cache.flush();
+  const again = new TrackCache({ storage: () => store as unknown as Storage, saveDelayMs: 0 });
+  assert.deepEqual(again.all().map((m) => m.track.videoId).sort(), ids);
 });

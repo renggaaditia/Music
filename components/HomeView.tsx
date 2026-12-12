@@ -25,6 +25,8 @@ import {
   buildSpeedDial,
 } from '@/lib/metrolist/recommendations';
 import type { HomeShelf, HomeShelfItem, Track } from '@/lib/metrolist/types';
+import { labelTag } from '@/lib/reco/labels';
+import { getTrackCache } from '@/lib/reco/trackCache';
 
 const HOME_MOOD_CHIPS = [
   { id: 'all', label: 'Semua', query: '' },
@@ -41,6 +43,15 @@ interface HomePayload {
   trendingTracks: Track[];
   region: string;
   source: string;
+}
+
+/** Remembers the songs of the home page for the recommendation engine. */
+function rememberHome(data: HomePayload) {
+  const tracks: Track[] = [...(data.trendingTracks || [])];
+  for (const shelf of data.shelves || []) {
+    for (const item of shelf.items) if (item.kind === 'TRACK') tracks.push(item);
+  }
+  getTrackCache().remember(tracks);
 }
 
 function TrackShelf({
@@ -205,6 +216,7 @@ export function HomeView() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as HomePayload;
+      rememberHome(data);
       setHomeData(data);
       setHomeError(false);
     } catch {
@@ -231,6 +243,7 @@ export function HomeView() {
           return;
         }
         const data = (await res.json()) as HomePayload;
+        rememberHome(data);
         if (!cancelled) {
           setHomeData(data);
         }
@@ -263,6 +276,7 @@ export function HomeView() {
       const tracks = (data.results || [])
         .filter((i): i is Track & { kind: 'TRACK' } => i.kind === 'TRACK')
         .filter((t) => !settings.hideVideoSongs || t.type !== 'VIDEO');
+      getTrackCache().remember(tracks, { tag: labelTag(chipId) });
       setMoodTracks(tracks);
     } catch {
       setMoodTracks([]);

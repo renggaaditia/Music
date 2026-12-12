@@ -30,6 +30,20 @@ const RADIO_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const TRIM_TO = 0.9;
 const DEFAULT_SAVE_DELAY_MS = 2000;
 
+/** The label a track was found under most often (the first one on a tie), or undefined. */
+export function topTag(meta: Pick<TrackMeta, 'tags'> | undefined): string | undefined {
+  if (!meta) return undefined;
+  let best: string | undefined;
+  let most = 0;
+  for (const [tag, count] of Object.entries(meta.tags)) {
+    if (count > most) {
+      best = tag;
+      most = count;
+    }
+  }
+  return best;
+}
+
 /** Track with the data the engine derives from it. */
 export function buildMeta(track: Track, now: number): TrackMeta {
   return {
@@ -119,6 +133,12 @@ export class TrackCache {
   get size(): number {
     this.ensureLoaded();
     return this.metas.size;
+  }
+
+  /** Every cached track with what is known about it. */
+  all(): TrackMeta[] {
+    this.ensureLoaded();
+    return [...this.metas.values()];
   }
 
   /**

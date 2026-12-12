@@ -337,3 +337,24 @@ export function appendRadioContinuation(
     originalQueue: [...state.originalQueue, ...filtered],
   };
 }
+
+/**
+ * Adds songs at the very end of the queue (and of the order before shuffling),
+ * leaving out any that are already in it. Nothing that is in the queue moves,
+ * so songs the user chose or put next stay exactly where they are.
+ */
+export function appendToQueueEnd(state: QueueState, tracks: readonly Track[]): QueueState {
+  const have = new Set(state.queue.map((t) => t.videoId));
+  const fresh: Track[] = [];
+  for (const track of tracks) {
+    if (!track.videoId || have.has(track.videoId)) continue;
+    have.add(track.videoId);
+    fresh.push(track);
+  }
+  if (fresh.length === 0) return state;
+  return {
+    ...state,
+    queue: [...state.queue, ...fresh],
+    originalQueue: [...state.originalQueue, ...fresh],
+  };
+}

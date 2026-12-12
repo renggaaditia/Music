@@ -71,7 +71,7 @@ export interface SmartShuffleInput {
 }
 
 /** exp(fit / temperature): the best fit is about 17x as likely to come early as the worst at 0.35. */
-function weightOf(fit: number, temperature: number): number {
+export function weightOf(fit: number, temperature: number): number {
   const f = Number.isFinite(fit) ? Math.min(1, Math.max(0, fit)) : 0;
   return Math.exp(f / Math.max(temperature, 0.01));
 }
@@ -80,11 +80,11 @@ function weightOf(fit: number, temperature: number): number {
  * Weighted random order without replacement (Efraimidis-Spirakis): sort by
  * u^(1/weight). The logarithm gives the same order and stays accurate for big weights.
  */
-function weightedOrder(tracks: readonly Track[], weight: (t: Track) => number, rng: Rng): Track[] {
-  return tracks
-    .map((track) => ({ track, key: Math.log(Math.max(rng(), Number.EPSILON)) / weight(track) }))
+export function weightedOrder<T>(items: readonly T[], weight: (item: T) => number, rng: Rng): T[] {
+  return items
+    .map((item) => ({ item, key: Math.log(Math.max(rng(), Number.EPSILON)) / weight(item) }))
     .sort((a, b) => b.key - a.key)
-    .map((x) => x.track);
+    .map((x) => x.item);
 }
 
 /**

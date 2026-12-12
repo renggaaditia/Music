@@ -13,6 +13,8 @@ import { useMusic } from './MusicProvider';
 import { TrackListSkeleton } from './Skeletons';
 import { TrackContextMenu } from './TrackContextMenu';
 import { formatDuration } from '@/lib/metrolist/lyrics';
+import { labelTag } from '@/lib/reco/labels';
+import { getTrackCache } from '@/lib/reco/trackCache';
 import type { AlbumSummary, HomeShelfItem, Track } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
 
@@ -69,7 +71,13 @@ export function ChartsView() {
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { results?: HomeShelfItem[] };
-        if (!cancelled) setItems(data.results ?? []);
+        const found = data.results ?? [];
+        // Remembered for the recommendation engine, with the mood label when one is chosen
+        getTrackCache().remember(
+          found.filter((i): i is Track & { kind: 'TRACK' } => i.kind === 'TRACK'),
+          { tag: activeMood ? labelTag(activeMood.id) : undefined }
+        );
+        if (!cancelled) setItems(found);
       } catch {
         // No sample songs: an empty list shows the error state with a retry button
         if (!cancelled) setItems([]);

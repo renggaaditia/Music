@@ -15,6 +15,7 @@ import {
   cycleRepeatMode,
   advanceQueue,
   appendRadioContinuation,
+  appendToQueueEnd,
   getCurrentTrack,
   type ShuffleStrategy,
 } from './queue';
@@ -252,6 +253,31 @@ test('shuffle uses the strategy it is given, turning it off needs none, and with
   const plain = toggleShuffleQueue(playTrackInQueue(createQueueState(), b, [a, b, c, d]), () => 0.25);
   assert.equal(plain.queue[0].videoId, 'b');
   assert.deepEqual(idsOf(plain.queue).sort(), ['a', 'b', 'c', 'd']);
+});
+
+test('appendToQueueEnd adds at the end of both orders, skips what is already queued and moves nothing', () => {
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((id) => makeTrack(id));
+  const idsOf = (tracks: Track[]) => tracks.map((t) => t.videoId);
+
+  let state = playTrackInQueue(createQueueState(), a, [a, b, c]);
+  state = insertPlayNext(state, e);
+  const before = idsOf(state.queue);
+  const next = appendToQueueEnd(state, [d, b, d, e, makeTrack('f')]);
+  assert.deepEqual(idsOf(next.queue), [...before, 'd', 'f']);
+  assert.deepEqual(idsOf(next.originalQueue).slice(-2), ['d', 'f']);
+  assert.equal(next.currentIndex, state.currentIndex);
+  assert.equal(next.queue.slice(0, before.length).every((t, i) => t.videoId === before[i]), true);
+
+  // nothing new: the very same state comes back
+  assert.equal(appendToQueueEnd(state, [a, b]), state);
+  assert.equal(appendToQueueEnd(state, []), state);
+
+  // with shuffle on, the new songs still go after everything in both orders
+  const shuffled = toggleShuffleQueue(state, () => 0.3);
+  const grown = appendToQueueEnd(shuffled, [d]);
+  assert.equal(grown.queue[grown.queue.length - 1].videoId, 'd');
+  assert.equal(grown.originalQueue[grown.originalQueue.length - 1].videoId, 'd');
+  assert.deepEqual(idsOf(grown.queue.slice(0, -1)), idsOf(shuffled.queue));
 });
 
 test('appendRadioContinuation gives the screen what is left after the usual checks, and the limit counts after it', () => {

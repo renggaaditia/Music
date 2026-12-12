@@ -33,6 +33,8 @@ import type {
   Track,
 } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
+import { labelTag, vibeTag } from '@/lib/reco/labels';
+import { getTrackCache } from '@/lib/reco/trackCache';
 import { useVibeCovers } from '@/lib/useVibeCovers';
 
 function formatDuration(seconds: number | null): string {
@@ -103,13 +105,14 @@ const RIGHT_VIBES: VibeCardSpec[] = [
 
 const ALL_VIBES = [...LEFT_VIBES, ...RIGHT_VIBES];
 
+// The ids are the labels the engine remembers these results under, shared with Jelajah and Beranda
 const EXTRA_MOODS = [
-  { label: 'Indonesian Pop', query: 'Pop Indonesia Terbaru' },
-  { label: 'K-Pop & J-Pop', query: 'K-Pop J-Pop Viral Hits' },
-  { label: 'Indie Acoustic', query: 'Indie Acoustic Folk Chill' },
-  { label: 'Workout Boost', query: 'Workout Gym Phonk EDM' },
-  { label: 'Late Night Drive', query: 'Synthwave Night Drive Music' },
-  { label: 'Focus & Study', query: 'Lo-Fi Study Beats Instrumental' },
+  { id: 'indo', label: 'Indonesian Pop', query: 'Pop Indonesia Terbaru' },
+  { id: 'jpop', label: 'K-Pop & J-Pop', query: 'K-Pop J-Pop Viral Hits' },
+  { id: 'acoustic', label: 'Indie Acoustic', query: 'Indie Acoustic Folk Chill' },
+  { id: 'workout', label: 'Workout Boost', query: 'Workout Gym Phonk EDM' },
+  { id: 'drive', label: 'Late Night Drive', query: 'Synthwave Night Drive Music' },
+  { id: 'focus', label: 'Focus & Study', query: 'Lo-Fi Study Beats Instrumental' },
 ];
 
 const SEARCH_TABS: { id: SearchTab; label: string }[] = [
@@ -169,7 +172,7 @@ export function SearchView() {
   );
 
   const executeSearch = useCallback(
-    async (q: string, tab: SearchTab = activeTab) => {
+    async (q: string, tab: SearchTab = activeTab, tag?: string) => {
       const trimmed = q.trim();
       if (!trimmed) return;
       setScope('online');
@@ -205,6 +208,8 @@ export function SearchView() {
         const filteredTracks = settings.hideVideoSongs
           ? rawTracks.filter((t) => t.type !== 'VIDEO')
           : rawTracks;
+        // Remembered for the recommendation engine, with the Vibes or mood label when there is one
+        getTrackCache().remember(filteredTracks, { tag });
         setResults({
           tracks: filteredTracks,
           albums: items.filter(
@@ -288,7 +293,7 @@ export function SearchView() {
         data-testid={`vibe-card-${vibe.id}`}
         onClick={() => {
           setActiveTab('songs');
-          void executeSearch(vibe.query, 'songs');
+          void executeSearch(vibe.query, 'songs', vibeTag(vibe.id));
         }}
         aria-label={cover ? `${vibe.label}: ${cover.title}` : vibe.label}
         className={`relative w-full overflow-hidden rounded-[14px] bg-[var(--m3-surface)] text-left active:opacity-85 ${vibe.heightClass}`}
@@ -724,7 +729,7 @@ export function SearchView() {
                     type="button"
                     onClick={() => {
                       setActiveTab('songs');
-                      void executeSearch(mood.query, 'songs');
+                      void executeSearch(mood.query, 'songs', labelTag(mood.id));
                     }}
                     className="min-h-[48px] flex items-center justify-between gap-2.5 px-3.5 rounded-[12px] bg-white/[0.05] hover:bg-white/[0.09] text-left transition-colors"
                   >

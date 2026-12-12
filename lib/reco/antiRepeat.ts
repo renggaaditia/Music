@@ -433,11 +433,11 @@ export interface ScreenRadioOptions {
 }
 
 /**
- * The tracks of a radio list that may be appended to the queue, in the order
- * they should be appended: filtered by filterRepeats, then spread by artist
- * after the end of the queue.
+ * The candidates that may join the queue, in the order they came: filtered by
+ * filterRepeats, and when fewer than `minKeep` are left, songs played a while
+ * ago are let back in (see ScreenRadioOptions).
  */
-export function screenRadio(
+export function screenCandidates(
   candidates: readonly Track[],
   ctx: RepeatContext,
   opts: ScreenRadioOptions = {}
@@ -464,6 +464,18 @@ export function screenRadio(
       });
     }
   }
+  return kept;
+}
 
-  return spaceArtists(kept, ctx.queue.slice(-9), ctx.config);
+/**
+ * The tracks of a radio list that may be appended to the queue, in the order
+ * they should be appended: screened by screenCandidates, then spread by artist
+ * after the end of the queue.
+ */
+export function screenRadio(
+  candidates: readonly Track[],
+  ctx: RepeatContext,
+  opts: ScreenRadioOptions = {}
+): Track[] {
+  return spaceArtists(screenCandidates(candidates, ctx, opts), ctx.queue.slice(-9), ctx.config);
 }

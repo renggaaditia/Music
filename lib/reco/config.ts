@@ -58,11 +58,18 @@ export interface RecoConfig {
     knownShare: number;
   };
   smartQueue: {
+    /** Run when this many songs or fewer are left after the playing one. */
     triggerRemaining: number;
+    /** Wait this long after a song starts, so quick skipping does not cause requests. Nothing waits when the queue is already empty. */
     delayAfterStartMs: number;
     maxCandidates: number;
     addCount: number;
+    /** Radio lists to draw from: the playing track and the ones before it. */
     seedTracks: number;
+    /** Lower = picks follow the scores more strictly, higher = more random. */
+    temperature: number;
+    /** Favourite artists whose songs and neighbours join the candidates. */
+    favoriteArtists: number;
   };
   scoring: {
     /** A taste score at or above this counts as fully loved (about one like). */
@@ -117,6 +124,8 @@ export const DEFAULT_RECO_CONFIG: RecoConfig = {
     maxCandidates: 150,
     addCount: 10,
     seedTracks: 3,
+    temperature: 0.3,
+    favoriteArtists: 5,
   },
   scoring: {
     fullAffinity: 3,

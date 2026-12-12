@@ -131,3 +131,24 @@ test('sanitizeLog drops broken entries and sorts by time', () => {
   );
   assert.deepEqual(sanitizeLog('not an array'), []);
 });
+
+test('a label given at the start goes on the play, complete and skip events, and is left off when there is none', () => {
+  const plain = startSession(track('a'), 'user', [], T0);
+  assert.ok(!('ctx' in plain.events[0]));
+  assert.ok(!('ctx' in plain.session));
+
+  const labelled = startSession(track('a'), 'user', [], T0, undefined, 'vibe:pop');
+  assert.equal(labelled.events[0].ctx, 'vibe:pop');
+  assert.equal(labelled.session.ctx, 'vibe:pop');
+
+  const done = endSession(labelled.session, 'ended', T0 + 200000);
+  assert.equal(done[0].type, 'complete');
+  assert.equal(done[0].ctx, 'vibe:pop');
+
+  const early = endSession(labelled.session, 'user', T0 + 3000);
+  assert.equal(early[0].type, 'skip');
+  assert.equal(early[0].ctx, 'vibe:pop');
+
+  const again = startSession(track('a'), 'user', [labelled.events[0]], T0 + 60000, undefined, 'vibe:pop');
+  assert.deepEqual(again.events.map((e) => [e.type, e.ctx]), [['play', 'vibe:pop'], ['repeat', 'vibe:pop']]);
+});
