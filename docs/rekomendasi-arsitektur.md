@@ -1,8 +1,8 @@
 # RMusic: arsitektur mesin rekomendasi
 
-Status: Phase 5 selesai. Phase 6 sampai 9 masih rancangan.
-Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5).
-Sudah ada tapi belum dipakai antrean: kemiripan lagu dan penilaian kandidat (Phase 5). Urutan putar belum berubah, itu mulai di Phase 6 dan 7.
+Status: Phase 6 selesai di sisi logika dan radio. Phase 7 sampai 9 masih rancangan.
+Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5), anti-ulang pada lanjutan radio (Phase 6).
+Sudah ada tapi belum bisa dipakai dari layar: acak pintar (Phase 6, menunggu pilihan tampilan) dan penilaian kandidat (Phase 5). Tombol Acak di pemutar tetap acak biasa.
 Tipe data: `lib/reco/types.ts`. Angka yang bisa diatur: `lib/reco/config.ts`.
 
 ## Prinsip
@@ -141,25 +141,41 @@ Aturan yang ditambahkan saat Phase 5:
 - Faktor konteks `null` kalau tidak ada lagu yang sedang diputar.
 - Kandidat yang genre, artis, perilaku, dan konteksnya semua `null` (hanya faktor penemuan yang ada) mendapat skor 0. Lagu baru tanpa bukti kecocokan tidak boleh menjadi peringkat satu.
 - Urutan: skor tertinggi dulu, lalu cakupan data lebih besar, lalu urutan asli.
-- Penilaian belum dipanggil dari antrean. Itu dimulai di Phase 6 dan 7.
+- Penilaian belum dipanggil dari layar. Acak pintar menerimanya sebagai masukan, dan Smart Queue memakainya di Phase 7.
 
-## Anti-ulang (Phase 6)
+## Anti-ulang (Phase 6, sudah terpasang di radio)
 
-Nilai awal (bisa diatur):
+Kode: `lib/reco/antiRepeat.ts`. Dipanggil lewat `screenRadio` oleh dua tempat di `MusicProvider.tsx`: radio otomatis saat antrean hampir habis, dan tombol mulai radio. Fungsinya diberikan ke `appendRadioContinuation` (`lib/metrolist/queue.ts`) lewat parameter `screen`. Urutan kerja: saring preferensi (sembunyikan video), buang `videoId` yang sudah ada di antrean, jalankan anti-ulang, baru potong sesuai batas jumlah.
 
-- Lagu yang diputar dalam 50 lagu terakhir atau 6 jam terakhir dilewati.
-- Versi lain dari lagu yang sama dibuang, memakai `isSameSong` dari `similarity.ts` (aturan lengkap ada di bagian Kemiripan lagu dan versi lain).
-- Artis yang sama minimal berjarak 3 lagu, dan paling banyak 2 lagu per 10 lagu.
-- Lagu yang di-skip diberi jeda 24 jam sebelum boleh direkomendasikan lagi.
-- Tidak ada lagu yang sama dua kali dalam satu antrean.
+Nilai awal, semuanya di `config.antiRepeat` dan bisa diatur:
+
+- Lagu yang diputar dalam 50 lagu terakhir atau dalam 6 jam terakhir tidak boleh masuk lagi. Salah satu syarat sudah cukup.
+- Versi lain dari lagu yang sama dibuang, memakai `isSameSong` dari `similarity.ts`. Ini berlaku terhadap lagu yang ada di antrean (termasuk yang sudah lewat), lagu yang baru diputar, dan lagu yang di-skip.
+- Lagu yang di-skip dalam 24 jam terakhir, beserta semua versinya, tidak muncul lagi.
+- Setiap lagu yang dibuang punya satu alasan: `in_queue`, `same_song_in_queue`, `recent_skip`, `recent_play`, `same_song_recent`, atau `duplicate`. Pemeriksaan berjalan dalam urutan itu, jadi alasan yang tercatat selalu yang paling kuat.
+- Kalau setelah disaring tersisa kurang dari 3 lagu, lagu yang diputar cukup lama lalu boleh masuk lagi sampai genap 3. Hanya `recent_play` dan `same_song_recent` yang dilonggarkan. Lagu di antrean, lagu yang di-skip, dan duplikat tidak pernah dilonggarkan. Tujuannya supaya radio tidak kosong.
+- Jarak artis (`spaceArtists`): artis yang sama berjarak minimal 3 posisi, artinya tidak boleh muncul di 2 posisi berikutnya, dan paling banyak 2 lagu dalam 10 posisi berurutan. Duet dan artis dengan id YouTube yang sama dihitung sebagai artis yang sama. Lagu-lagu terakhir di antrean ikut dihitung, jadi lagu pertama dari radio tidak berasal dari artis yang sama dengan lagu yang sedang diputar.
+
+Cara kerja pengatur jarak artis:
+
+- Tidak pernah membuang lagu. Urutan dari radio dipertahankan sebisa mungkin: setiap posisi diisi lagu pertama yang masih memenuhi aturan.
+- Artis yang lagunya tidak akan muat lagi di sisa posisi diutamakan lebih dulu, supaya daftar tidak berakhir dengan artis yang sama dua kali.
+- Kalau daftar memang tidak bisa memenuhi aturan, misalnya 6 lagu satu artis dari 12 lagu, aturan dilonggarkan bertahap: batas per 10 lagu dinaikkan dulu, lalu jarak dipendekkan, tidak pernah di bawah "tidak dua kali berurutan". Jarak tidak dipendekkan selama hitungan masih memungkinkannya.
+- Kalau semua lagu dari satu artis, urutan asli dipertahankan.
+- Untuk daftar yang artisnya tersebar secukupnya, hasilnya tidak pernah memuat artis yang sama berurutan. Ini diuji dengan 400 daftar acak berbenih di `antiRepeat.test.ts`.
 
 ## Shuffle (Phase 6)
 
-- **Acak biasa**: Fisher-Yates, tanpa duplikat, lagu yang sedang diputar tetap di depan. Tidak memakai selera.
-- **Acak pintar**: urutan acak berbobot (Efraimidis-Spirakis), berat = `exp(skor / suhu)` dengan suhu 0.35,
-  jadi lagu yang cocok lebih sering di depan tapi urutannya tidak bisa ditebak.
-  Lalu jarak artis dirapikan dan lagu yang baru diputar dipindah ke belakang.
-  Campuran target: sekitar 70% lagu yang sudah dikenal dan 30% lagu baru.
+Kode: `lib/reco/shuffle.ts`. Dua mode, `standard` dan `smart` (tipe `ShuffleMode` di `types.ts`, nilai ketiganya `off`).
+
+- **Acak biasa**: Fisher-Yates, setiap lagu tepat sekali, lagu yang sedang diputar tetap di depan, selera tidak dipakai. Langkahnya sama persis dengan yang dulu ada di `queue.ts`; sekarang `queue.ts` memakai `fisherYates` dan `standardShuffle` dari `shuffle.ts`, jadi hanya ada satu sumber. Tombol Acak di pemutar memakai ini dan perilakunya tidak berubah: mati mengembalikan urutan awal.
+- **Acak pintar** (`smartShuffle`, belum bisa dipilih dari layar):
+  1. Setiap lagu mendapat kunci acak berbobot (Efraimidis-Spirakis) dengan berat `exp(kecocokan / suhu)`, suhu 0.35, kecocokan dibatasi 0 sampai 1. Lagu yang cocok cenderung di depan, tapi urutannya tidak bisa ditebak. Suhu lebih rendah mengikuti selera lebih ketat, suhu lebih tinggi mendekati acak biasa.
+  2. Lagu yang baru diputar dipindah ke belakang.
+  3. Sisanya dicampur per jendela 10 posisi: sekitar 70% lagu yang sudah dikenal dan 30% lagu baru (`knownShare`). Porsi lagu baru dibatasi jumlah lagu baru yang benar-benar ada, jadi 2 lagu baru di antara 50 lagu tersebar dan tidak menumpuk di depan. Kalau isinya hanya satu jenis, tidak ada pencampuran paksa.
+  4. Jarak artis dirapikan dengan `spaceArtists` yang sama seperti anti-ulang, dan lagu yang sedang diputar ikut dihitung.
+  Mesin ini menerima `fit(lagu)` (0 sampai 1) dan `known(lagu)` sebagai fungsi, jadi tidak menyimpan apa pun dan tidak menghitung selera sendiri. Penyambungannya ke `score.ts` dan profil dikerjakan bersama tampilan pemilih mode.
+- Tampilan pemilih mode (tiga rancangan A, B, C sudah dikirim sebagai gambar) menunggu pilihan. Sebelum itu, layar pemutar tidak diubah.
 
 ## Smart Queue (Phase 7)
 
@@ -219,7 +235,7 @@ Ukuran gabungan semua kunci belum diukur, diukur di Phase 9. Kalau penuh, data t
 | 3 | `lib/reco/activity.ts` (+ test), hook di `MusicProvider.tsx`, batas riwayat di `storage.ts` |
 | 4 | `lib/reco/profile.ts` (+ test) |
 | 5 | `lib/reco/similarity.ts`, `lib/reco/score.ts`, `lib/reco/trackCache.ts`, `lib/reco/radio.ts`, `lib/reco/noFakeData.test.ts` (+ test); fallback `SEED_TRACKS` dihapus dari `app/api/music/up-next` dan `home`; `ChartsView.tsx` dan `MusicProvider.tsx` disesuaikan |
-| 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts` (+ test); pilihan shuffle di pemutar |
+| 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts` (+ test); `lib/metrolist/queue.ts` (parameter `screen`, memakai `shuffle.ts`), `MusicProvider.tsx` (dua titik radio); pemilih mode acak di pemutar menunggu pilihan tampilan |
 | 7 | `lib/reco/smartQueue.ts`, `lib/reco/queueStore.ts`; label antrean; rak Beranda |
 | 8 | test skenario di `lib/reco/*.test.ts`, klik-tes Playwright |
 | 9 | pengukuran request, waktu hitung, ukuran penyimpanan |

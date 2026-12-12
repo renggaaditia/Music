@@ -212,6 +212,42 @@ test('QueueEngine advanceQueue handles repeat off / all / one and appendRadioCon
   );
 });
 
+test('appendRadioContinuation gives the screen what is left after the usual checks, and the limit counts after it', () => {
+  const t1 = makeTrack('t1');
+  const t2 = makeTrack('t2');
+  const v3 = makeTrack('v3', 'VIDEO');
+  const c4 = makeTrack('c4');
+  const c5 = makeTrack('c5');
+  const c6 = makeTrack('c6');
+  const state = playTrackInQueue(createQueueState(), t1, [t1, t2]);
+
+  const seen: string[][] = [];
+  const next = appendRadioContinuation(
+    state,
+    [t2, v3, c4, c5, c6],
+    { hideVideoSongs: true },
+    2,
+    (tracks, current) => {
+      seen.push(tracks.map((t) => t.videoId));
+      assert.equal(current, state);
+      return [c6, ...tracks.filter((t) => t.videoId !== 'c6')];
+    }
+  );
+
+  // the screen sees only tracks that passed hideVideoSongs and are not queued yet
+  assert.deepEqual(seen, [['c4', 'c5', 'c6']]);
+  // the limit of 2 applies after the screen, so c6 and c4 are appended
+  assert.deepEqual(next.queue.map((t) => t.videoId), ['t1', 't2', 'c6', 'c4']);
+  assert.deepEqual(next.originalQueue.map((t) => t.videoId), ['t1', 't2', 'c6', 'c4']);
+});
+
+test('appendRadioContinuation changes nothing when the screen drops every candidate', () => {
+  const t1 = makeTrack('t1');
+  const state = playTrackInQueue(createQueueState(), t1, [t1]);
+  const next = appendRadioContinuation(state, [makeTrack('c4')], { hideVideoSongs: false }, 5, () => []);
+  assert.equal(next, state);
+});
+
 test('Synced LRC lyrics parser & binary-search active index work accurately', () => {
   const lrc = `
 [00:12.50] First line

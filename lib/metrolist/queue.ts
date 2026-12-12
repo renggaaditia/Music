@@ -1,3 +1,4 @@
+import { standardShuffle } from '../reco/shuffle';
 import { filterTracksByPreferences } from './recommendations';
 import type { PlayerSettings, RepeatMode, Track } from './types';
 
@@ -26,15 +27,6 @@ export function getCurrentTrack(state: QueueState): Track | null {
   return state.queue[state.currentIndex];
 }
 
-function fisherYatesShuffle<T>(items: T[], rng: () => number): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 export function playTrackInQueue(
   state: QueueState,
   track: Track,
@@ -51,8 +43,7 @@ export function playTrackInQueue(
   const normalizedList = existingIdx >= 0 ? [...baseList] : [track, ...baseList];
 
   if (state.shuffle) {
-    const others = normalizedList.filter((t) => t.videoId !== track.videoId);
-    const shuffled = [track, ...fisherYatesShuffle(others, rng)];
+    const shuffled = standardShuffle(normalizedList, track, rng);
     return {
       ...state,
       originalQueue: normalizedList,
@@ -203,16 +194,13 @@ export function toggleShuffleQueue(
       return {
         ...state,
         shuffle: true,
-        queue: fisherYatesShuffle(state.queue, rng),
+        queue: standardShuffle(state.queue, null, rng),
       };
     }
-    const others = state.originalQueue.filter(
-      (t) => t.videoId !== activeTrack.videoId
-    );
     return {
       ...state,
       shuffle: true,
-      queue: [activeTrack, ...fisherYatesShuffle(others, rng)],
+      queue: standardShuffle(state.originalQueue, activeTrack, rng),
       currentIndex: 0,
     };
   }
@@ -311,17 +299,25 @@ export function advanceQueue(
 /**
  * Appends YouTube Music Up-Next radio continuation tracks while respecting
  * hideVideoSongs and deduplicating against tracks already in the queue.
+ *
+ * `screen` (optional) gets the candidates that passed those checks, in radio
+ * order, together with the queue, and returns the ones to append in the order
+ * to append them. The recommendation engine uses it to leave out other versions
+ * of songs already played (lib/reco/antiRepeat.ts). `limit` applies after it.
  */
 export function appendRadioContinuation(
   state: QueueState,
   candidates: Track[],
   settings: Pick<PlayerSettings, 'hideVideoSongs'>,
-  limit = 15
+  limit = 15,
+  screen?: (tracks: Track[], state: QueueState) => Track[]
 ): QueueState {
   const existingIds = new Set(state.queue.map((t) => t.videoId));
-  const filtered = filterTracksByPreferences(candidates, settings)
-    .filter((t) => !existingIds.has(t.videoId))
-    .slice(0, limit);
+  let filtered = filterTracksByPreferences(candidates, settings).filter(
+    (t) => !existingIds.has(t.videoId)
+  );
+  if (screen) filtered = screen(filtered, state);
+  filtered = filtered.slice(0, limit);
 
   if (filtered.length === 0) return state;
 

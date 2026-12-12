@@ -38,7 +38,8 @@ import {
   type EndReason,
   type ListeningSession,
 } from '@/lib/reco/activity';
-import { resetProfile } from '@/lib/reco/profile';
+import { recentFromHistory, screenRadio, skipsFromProfile } from '@/lib/reco/antiRepeat';
+import { getProfile, resetProfile } from '@/lib/reco/profile';
 import { fetchRadio } from '@/lib/reco/radio';
 import { clearTrackCache } from '@/lib/reco/trackCache';
 import type { PlaySource } from '@/lib/reco/types';
@@ -287,6 +288,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     queueStateRef.current = queueState;
   }, [queueState]);
+  const historyRef = useRef<PlayEvent[]>([]);
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
 
   const beginListening = useCallback((track: Track) => {
     const now = Date.now();
@@ -317,6 +322,22 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const markRadioTracks = useCallback((tracks: Track[]) => {
     for (const t of tracks) radioIdsRef.current.add(t.videoId);
+  }, []);
+
+  /**
+   * Radio tracks that may join the queue: not already queued, not played in the
+   * last 50 tracks or 6 hours, not skipped in the last 24 hours, and no other
+   * version of any of those (lib/reco/antiRepeat.ts).
+   */
+  const screenRadioTracks = useCallback((tracks: Track[], state: QueueState): Track[] => {
+    const now = Date.now();
+    const played = historyRef.current;
+    return screenRadio(tracks, {
+      now,
+      queue: state.queue,
+      recent: recentFromHistory(played),
+      skipped: skipsFromProfile(getProfile(), played, now),
+    });
   }, []);
 
   useEffect(() => {
@@ -687,7 +708,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           const { tracks } = await fetchRadio(currentTrack, settings.region);
           if (!cancelled && tracks.length > 0) {
             markRadioTracks(tracks);
-            setQueueState((prev) => appendRadioContinuation(prev, tracks, settings, 12));
+            setQueueState((prev) =>
+              appendRadioContinuation(prev, tracks, settings, 12, screenRadioTracks)
+            );
           }
         } catch {
           // ignore network errors for background radio fetch
@@ -1148,13 +1171,15 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         const { tracks } = await fetchRadio(track, settings.region);
         if (tracks.length > 0) {
           markRadioTracks(tracks);
-          setQueueState((prev) => appendRadioContinuation(prev, tracks, settings, 20));
+          setQueueState((prev) =>
+            appendRadioContinuation(prev, tracks, settings, 20, screenRadioTracks)
+          );
         }
       } catch {
         // ignore
       }
     },
-    [playTrack, settings, showToast, markRadioTracks]
+    [playTrack, settings, showToast, markRadioTracks, screenRadioTracks]
   );
 
   const setSleepTimer = useCallback(
