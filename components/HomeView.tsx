@@ -25,6 +25,7 @@ import {
   buildSpeedDial,
 } from '@/lib/metrolist/recommendations';
 import type { HomeShelf, HomeShelfItem, Track } from '@/lib/metrolist/types';
+import { recommendedForHome } from '@/lib/reco/homeShelves';
 import { labelTag } from '@/lib/reco/labels';
 import { getTrackCache } from '@/lib/reco/trackCache';
 
@@ -326,6 +327,18 @@ export function HomeView() {
     [history, settings]
   );
 
+  // "Rekomendasi untukmu": the same candidates and scoring as the smart queue, best first, no random draw.
+  // It leaves out whatever the page shows elsewhere, so no song appears twice.
+  const recommended = useMemo(
+    () =>
+      recommendedForHome({
+        history,
+        hideVideos: settings.hideVideoSongs,
+        shown: [...speedDial.slice(0, 7), ...keepListening, ...remoteTracks.slice(0, 12)],
+      }),
+    [history, settings.hideVideoSongs, speedDial, keepListening, remoteTracks]
+  );
+
   const spotlightTrack = useMemo(() => {
     return currentTrack || quickPicks[0] || speedDial[0] || remoteTracks[0] || null;
   }, [currentTrack, quickPicks, speedDial, remoteTracks]);
@@ -554,10 +567,10 @@ export function HomeView() {
             onPlay={(t) => playTrack(t, keepListening)}
           />
           <TrackShelf
-            title="Pilihan cepat"
-            tracks={quickPicks}
+            title="Rekomendasi untukmu"
+            tracks={recommended}
             currentId={currentTrack?.videoId}
-            onPlay={(t) => playTrack(t, quickPicks)}
+            onPlay={(t) => playTrack(t, recommended)}
           />
           {loading && !homeData ? (
             <HomeShelvesSkeleton />

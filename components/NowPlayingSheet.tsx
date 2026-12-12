@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -26,6 +26,7 @@ import { useMusic } from './MusicProvider';
 import { PlayerSlider } from './PlayerSlider';
 import { SyncedLyricsView } from './SyncedLyricsView';
 import { formatDuration } from '@/lib/metrolist/lyrics';
+import { recommendationRunStarts } from '@/lib/reco/queueLabels';
 import { cn } from '@/lib/utils';
 import { inkFor, useArtworkColor } from '@/lib/useArtworkColor';
 import {
@@ -58,6 +59,7 @@ export function NowPlayingSheet() {
     currentTime,
     duration,
     queueState,
+    recommendedIds,
     togglePlayPause,
     nextTrack,
     prevTrack,
@@ -121,6 +123,11 @@ export function NowPlayingSheet() {
 
   const liked = isLiked(currentTrack.videoId);
   const remainingSec = Math.max(0, duration - currentTime);
+  // One "Rekomendasi" title above each run of songs the smart queue chose; hidden while filtering
+  const runStarts =
+    nowPlayingTab === 'queue' && queueFilter.trim() === ''
+      ? recommendationRunStarts(queueState.queue, recommendedIds)
+      : null;
 
   return (
     <AnimatePresence>
@@ -527,81 +534,93 @@ export function NowPlayingSheet() {
                     .map(({ item, idx }) => {
                       const isCurrent = idx === queueState.currentIndex;
                       return (
-                        <div
-                          key={`${item.videoId}-${idx}`}
-                          className={cn(
-                            'flex items-center gap-3 p-2.5 rounded-2xl transition-colors',
-                            isCurrent
-                              ? 'bg-[var(--m3-primary-soft)] border border-[var(--m3-ring)]'
-                              : 'metro-surface'
-                          )}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => jumpToQueueIndex(idx)}
-                            className="flex items-center gap-3 min-w-0 flex-1 text-left"
-                          >
-                            <ArtworkImage
-                              src={item.thumbnail}
-                              alt={item.title}
-                              className="w-11 h-11"
-                              rounded="rounded-xl"
-                              sizeHint="sm"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p
-                                className={cn(
-                                  'text-sm font-semibold truncate',
-                                  isCurrent
-                                    ? 'text-[var(--m3-primary)]'
-                                    : 'text-white'
-                                )}
-                              >
-                                {item.title}
-                              </p>
-                              <p className="text-xs text-white/80 truncate">
-                                {item.artist}
-                                {item.duration !== null && (
-                                  <>
-                                    <span aria-hidden="true"> · </span>
-                                    <span className="font-mono-nums">
-                                      {formatDuration(item.duration)}
-                                    </span>
-                                  </>
-                                )}
+                        <Fragment key={`${item.videoId}-${idx}`}>
+                          {runStarts?.has(idx) && (
+                            <div
+                              data-testid="queue-reco-title"
+                              className={cn('px-1 pb-1.5', idx === 0 ? 'pt-1' : 'pt-4')}
+                            >
+                              <h4 className="text-[15px] font-bold text-white">Rekomendasi</h4>
+                              <p className="text-xs text-white/70">
+                                Dipilih dari lagu yang sedang diputar dan seleramu
                               </p>
                             </div>
-                          </button>
+                          )}
+                          <div
+                            className={cn(
+                              'flex items-center gap-3 p-2.5 rounded-2xl transition-colors',
+                              isCurrent
+                                ? 'bg-[var(--m3-primary-soft)] border border-[var(--m3-ring)]'
+                                : 'metro-surface'
+                            )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => jumpToQueueIndex(idx)}
+                              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                            >
+                              <ArtworkImage
+                                src={item.thumbnail}
+                                alt={item.title}
+                                className="w-11 h-11"
+                                rounded="rounded-xl"
+                                sizeHint="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  className={cn(
+                                    'text-sm font-semibold truncate',
+                                    isCurrent
+                                      ? 'text-[var(--m3-primary)]'
+                                      : 'text-white'
+                                  )}
+                                >
+                                  {item.title}
+                                </p>
+                                <p className="text-xs text-white/80 truncate">
+                                  {item.artist}
+                                  {item.duration !== null && (
+                                    <>
+                                      <span aria-hidden="true"> · </span>
+                                      <span className="font-mono-nums">
+                                        {formatDuration(item.duration)}
+                                      </span>
+                                    </>
+                                  )}
+                                </p>
+                              </div>
+                            </button>
 
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => moveQueueItem(idx, idx - 1)}
-                              aria-label={`Move ${item.title} up`}
-                              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === queueState.queue.length - 1}
-                              onClick={() => moveQueueItem(idx, idx + 1)}
-                              aria-label={`Move ${item.title} down`}
-                              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeQueueIndex(idx)}
-                              aria-label={`Remove ${item.title} from queue`}
-                              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-[var(--m3-primary)]"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveQueueItem(idx, idx - 1)}
+                                aria-label={`Move ${item.title} up`}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === queueState.queue.length - 1}
+                                onClick={() => moveQueueItem(idx, idx + 1)}
+                                aria-label={`Move ${item.title} down`}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeQueueIndex(idx)}
+                                aria-label={`Remove ${item.title} from queue`}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-slate-500 hover:text-[var(--m3-primary)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        </Fragment>
                       );
                     })}
                 </div>

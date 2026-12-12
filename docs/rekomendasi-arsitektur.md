@@ -1,7 +1,7 @@
 # RMusic: arsitektur mesin rekomendasi
 
-Status: Phase 7 sebagian. Mesin antrean pintar dan penyambungannya sudah terpasang. Tampilan Phase 7 (label "Rekomendasi" di antrean, rak Beranda, antrean tersimpan) menunggu pilihan dari gambar preview. Phase 8 dan 9 masih rancangan.
-Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5), anti-ulang dan acak pintar pada tombol Acak (Phase 6), antrean pintar, riwayat rekomendasi, dan label asal lagu (Phase 7).
+Status: Phase 7 selesai. Antrean pintar, riwayat rekomendasi, label asal lagu, judul "Rekomendasi" di antrean, rak Beranda "Rekomendasi untukmu", dan antrean tersimpan sudah terpasang. Phase 8 dan 9 masih rancangan.
+Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5), anti-ulang dan acak pintar pada tombol Acak (Phase 6), antrean pintar, riwayat rekomendasi, label asal lagu, judul di antrean, rak Beranda, dan antrean tersimpan (Phase 7).
 Penilaian kandidat (Phase 5) dipakai acak pintar tanpa faktor penemuan, dan dipakai penuh oleh antrean pintar. Tombol Acak di pemutar tetap satu tombol tanpa pemilih mode, dan isinya acak pintar.
 Tipe data: `lib/reco/types.ts`. Angka yang bisa diatur: `lib/reco/config.ts`.
 
@@ -194,7 +194,7 @@ Tombol Acak di pemutar tetap satu tombol, tanpa pemilih mode. Mode yang dipakai 
 ## Smart Queue (Phase 7)
 
 Kode: `lib/reco/smartQueue.ts` (memilih), `lib/reco/recHistory.ts` (riwayat), `appendToQueueEnd` di `lib/metrolist/queue.ts` (menambah), dan `runSmartQueue` di `MusicProvider.tsx` (menyambung semuanya). Blok radio otomatis lama di `syncTrackData` sudah diganti oleh ini. Tombol mulai radio (`startRadio`) tidak berubah.
-Tampilan baru (label di baris antrean, rak Beranda, antrean tersimpan) belum dipasang: menunggu pilihan dari gambar preview.
+Pengumpul kandidat (`gatherCandidates`) dan pemilih yang menyebar artis (`takeDiverse`) bisa dipakai di luar antrean: rak Beranda memakai keduanya. Tampilannya ada di bagian "Judul Rekomendasi di antrean", "Rak Beranda", dan "Antrean tersimpan" di bawah.
 
 Kapan jalan:
 
@@ -239,14 +239,58 @@ Genre tidak ada di API, jadi penggantinya adalah label tempat lagu ditemukan (`l
 
 Hasil Cari, Beranda, dan Jelajah masuk ke cache lagu lewat `remember(tracks, { tag })`. Saat lagu diputar, label yang paling sering menempel di lagu itu (`topTag`) dicatat sebagai `ctx` sesi dengar. `profile.ts` menaikkan skor label itu kalau lagunya diselesaikan, diulang, atau disukai, dan faktor label di `score.ts` membacanya.
 
-## Rak Beranda (Phase 7, setelah preview disetujui)
+## Judul Rekomendasi di antrean (Phase 7)
 
-| Rak | Isi |
-|---|---|
-| Rekomendasi untukmu | skor profil saja, kandidat dari cache radio lagu-lagu favorit |
-| Mirip lagu terakhir | radio lagu terakhir, sudah disaring anti-ulang dan versi |
-| Baru diputar | `buildKeepListening` yang sudah ada |
-| Temukan musik | kandidat dengan nilai penemuan tinggi dari artis yang jarang didengar |
+Kode: `lib/reco/queueLabels.ts` (aturan, + test), `components/NowPlayingSheet.tsx` (tampilan), `MusicProvider.tsx` (daftar id).
+
+Antrean pintar mengingat `videoId` lagu yang ditambahkannya (`recommendedIds`). Di panel antrean, setiap rangkaian tak terputus dari lagu-lagu itu diberi satu judul di atasnya: "Rekomendasi", dengan keterangan "Dipilih dari lagu yang sedang diputar dan seleramu". Baris lagu tidak diubah. Tidak ada garis warna atau lencana di tiap baris.
+
+- Lagu pilihan pengguna di antara dua lagu rekomendasi memotong rangkaian, jadi rangkaian sesudahnya mendapat judulnya sendiri.
+- Judul tidak tampil selama kolom cari antrean berisi teks, karena daftar yang disaring tidak berurutan lagi.
+- Lagu yang keluar dari antrean ikut keluar dari daftar id (`pruneRecommended`).
+- "Play Next" pada lagu rekomendasi melepas lagu itu (`releaseRecommended`): pengguna sudah memilihnya sendiri, jadi judul tidak lagi di atasnya.
+- Mengetuk baris di dalam antrean hanya pindah lagu. Label tidak berubah.
+- Memulai antrean sendiri (mengetuk lagu dari hasil Cari, rak, atau daftar) mengosongkan seluruh daftar id, karena isi antrean itu pilihan pengguna.
+- Lagu yang ditandai tetap dicatat dengan sumber `recommendation` di log aktivitas, seperti sebelumnya.
+
+## Rak Beranda (Phase 7)
+
+Beranda punya tiga rak: "Sering kamu putar", "Rekomendasi untukmu", dan "Sedang tren". "Rekomendasi untukmu" menggantikan "Pilihan cepat". Kode: `lib/reco/homeShelves.ts` (+ test), dipanggil dari `HomeView.tsx`.
+
+Rak ini memakai kandidat dan lima faktor penilaian yang sama dengan antrean pintar, untuk halaman yang dilihat dan bukan antrean yang terisi sendiri:
+
+- Sumber: daftar radio dari cache untuk 3 lagu yang terakhir diputar dan 3 lagu dengan skor tertinggi di profil (`homeShelf.recentSeeds`, `favouriteSeeds`), daftar yang sudah lewat 24 jam boleh dipakai, ditambah lagu di cache milik artis favorit. Tidak ada request baru dan tidak ada lagu karangan.
+- Urutan: skor tertinggi dulu, tanpa undian. Rak yang sama muncul di setiap kunjungan sampai riwayat, favorit, atau cache berubah.
+- Disaring dengan aturan anti-ulang: tanpa lagu yang baru diputar atau di-skip dan tanpa versi lain dari lagu itu. Lagu yang sudah tampil di tempat lain di halaman yang sama (akses cepat, "Sering kamu putar", "Sedang tren") dan versi lainnya juga tidak masuk. Tidak ada pelonggaran: rak yang pendek tetap pendek.
+- Paling banyak 12 lagu (`homeShelf.limit`), 2 per artis, artis disebar.
+- Kurang dari 4 lagu (`homeShelf.minTracks`): rak disembunyikan. Pengguna baru atau cache yang masih kosong tidak melihat rak, bukan melihat rak karangan.
+- Tanpa riwayat putar rak tidak dihitung. Ini juga membuat render pertama sama di server dan di HP.
+- Mengetuk kartu memutar lagu itu dengan isi rak sebagai antrean, sumber `user`. Rak tidak mencatat riwayat rekomendasi, dan antrean dari rak tidak diberi judul "Rekomendasi".
+- Kartu sorotan di atas dan kondisi halaman kosong tetap memakai `quickPicks`, jadi Beranda pengguna baru tidak berubah.
+
+## Antrean tersimpan (Phase 7)
+
+Kode: `lib/reco/queueStore.ts` (+ test), disambung di `MusicProvider.tsx`. Tujuannya: app yang ditutup atau dimatikan sistem terbuka lagi dengan daftar yang sama dan lagu terakhir sudah siap di mini player.
+
+Yang disimpan di `rmusic_queue_v1`: antrean dalam urutan putar, urutan asli (untuk mematikan Acak), posisi lagu yang sedang diputar di daftar, Acak, Ulangi, dan id lagu yang ditambahkan antrean pintar (supaya judul "Rekomendasi" ikut kembali). Posisi detik di dalam lagu tidak disimpan.
+
+Saat menyimpan:
+
+- Paling banyak 200 lagu (`limits.storedQueue`). Antrean yang lebih panjang disimpan sebagai jendela di sekitar lagu yang diputar: 20 lagu di belakangnya, sisanya di depannya.
+- Simpan ditunda 1 detik setelah perubahan terakhir, dan langsung saat halaman disembunyikan atau ditutup. Antrean kosong menghapus kuncinya.
+- Kalau `localStorage` penuh, dicoba sekali lagi dengan 50 lagu di sekitar lagu yang diputar.
+
+Saat app dibuka:
+
+- Data dibaca dan diperiksa (`sanitizeQueue`): hanya versi 1, posisi harus bilangan bulat di dalam daftar dan menunjuk lagu yang sah. Lagu rusak atau dobel dibuang dan posisi disesuaikan. Mode Ulangi yang tidak dikenal menjadi mati, nilai Acak yang bukan benar atau salah menjadi mati. Data yang rusak seluruhnya diabaikan dan app terbuka seperti biasa.
+- Pemulihan hanya jalan kalau antrean masih kosong.
+- Lagu terakhir di-cue, tidak diputar: mini player tampil dalam keadaan jeda dan tidak ada suara. Lagu mulai dari awal saat pengguna menekan putar.
+- Selama lagu itu belum diputar: tidak ada event `play`, tidak ada tambahan di riwayat putar atau riwayat rekomendasi, dan antrean pintar tidak meminta radio, walau tidak ada lagu yang menunggu. Saat pengguna menekan putar, lagu dihitung satu kali dengan sumbernya semula (`recommendation` kalau lagu itu memang hasil rekomendasi), dan antrean pintar bekerja seperti biasa.
+- Kalau pengguna memilih lagu lain atau menekan "Berikutnya" sebelum menekan putar, lagu yang dipulihkan tidak pernah dihitung.
+- Kalau pengguna menekan putar sebelum pemutar YouTube siap, lagu dimuat dan diputar begitu pemutar siap, dan dihitung satu kali.
+- Lirik lagu itu tetap diambil saat app dibuka, satu request seperti saat lagu biasa mulai.
+
+Batas pengujian: sandbox tidak bisa menjangkau YouTube, jadi alur ini diuji di browser dengan pemutar YouTube tiruan yang meniru `cueVideoById`, `loadVideoById`, `playVideo`, dan `pauseVideo`. Perilaku `cueVideoById` di pemutar asli di HP belum teramati. Phase 9 mengukurnya di HP.
 
 ## Penyimpanan
 
@@ -258,15 +302,15 @@ Hasil Cari, Beranda, dan Jelajah masuk ke cache lagu lewat `remember(tracks, { t
 | liked_songs | sudah ada | `sonora_liked_tracks_v1` | - |
 | playlists | sudah ada | `sonora_user_playlists_v1` | - |
 | recommendation_history | lagu yang direkomendasikan + hasilnya | `rmusic_rec_history_v1` | 1000 |
-| playback_queue | antrean terakhir (belum dipasang, menunggu persetujuan) | `rmusic_queue_v1` | 200 lagu |
+| playback_queue | antrean terakhir, dipulihkan saat app dibuka | `rmusic_queue_v1` | 200 lagu |
 | (cache) | metadata dan radio | `rmusic_track_cache_v1` | 1500 lagu, 24 jam untuk radio |
 
 Ukuran cache lagu sudah diukur dengan 1452 lagu dan 300 daftar radio buatan yang bentuknya sama dengan data asli (sampul googleusercontent, artis berulang, 12 sampai 20 lagu per radio): 970 ribu karakter, rata-rata 448 karakter per lagu, 6,6 pasangan muncul-bersama per lagu.
 Batas terburuk (1500 lagu, tiap lagu 30 pasangan) kira-kira 1,6 juta karakter, hitungan kasar. Batas `localStorage` sekitar 5 juta karakter untuk seluruh data aplikasi.
 Ukuran gabungan semua kunci belum diukur, diukur di Phase 9. Kalau penuh, data tertua dipotong dulu.
 
-- "Hapus riwayat putar" di Pengaturan menghapus riwayat lama, log aktivitas, profil, cache lagu, dan riwayat rekomendasi. Antrean tersimpan ikut dihapus setelah dipasang.
-- Backup/Restore membawa log aktivitas dan riwayat rekomendasi (`recommendations`). Profil dan cache dibangun ulang.
+- "Hapus riwayat putar" di Pengaturan menghapus riwayat lama, log aktivitas, profil, cache lagu, riwayat rekomendasi, dan antrean tersimpan. Antrean yang sedang berjalan di layar tidak berhenti, dan disimpan lagi saat berubah.
+- Backup/Restore membawa log aktivitas dan riwayat rekomendasi (`recommendations`). Profil dan cache dibangun ulang. Antrean tersimpan tidak ikut backup: ia hanya mengembalikan keadaan pemutar di HP yang sama.
 
 ## Performa
 
@@ -284,7 +328,7 @@ Ukuran gabungan semua kunci belum diukur, diukur di Phase 9. Kalau penuh, data t
 | 4 | `lib/reco/profile.ts` (+ test) |
 | 5 | `lib/reco/similarity.ts`, `lib/reco/score.ts`, `lib/reco/trackCache.ts`, `lib/reco/radio.ts`, `lib/reco/noFakeData.test.ts` (+ test); fallback `SEED_TRACKS` dihapus dari `app/api/music/up-next` dan `home`; `ChartsView.tsx` dan `MusicProvider.tsx` disesuaikan |
 | 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts`, `lib/reco/shuffleTaste.ts` (+ test); `lib/metrolist/queue.ts` (parameter `screen` dan `ShuffleStrategy`, memakai `shuffle.ts`), `MusicProvider.tsx` (dua titik radio, tombol Acak, pemutaran saat Acak menyala); `defaultShuffleMode` di `config.ts` |
-| 7 (terpasang) | `lib/reco/smartQueue.ts`, `lib/reco/recHistory.ts`, `lib/reco/labels.ts` (+ test); `screenCandidates` di `antiRepeat.ts`, `weightedOrder` di `shuffle.ts`, `all()` dan `topTag` di `trackCache.ts`, `ctx` di `activity.ts`, `appendToQueueEnd` di `lib/metrolist/queue.ts`; `MusicProvider.tsx` (antrean pintar, sumber `recommendation`, backup dan hapus), `SearchView.tsx`, `HomeView.tsx`, `ChartsView.tsx` (hasil masuk cache dengan label) |
-| 7 (menunggu pilihan) | `lib/reco/queueStore.ts`; label "Rekomendasi" di baris antrean; rak Beranda |
+| 7 (bagian 1) | `lib/reco/smartQueue.ts`, `lib/reco/recHistory.ts`, `lib/reco/labels.ts` (+ test); `screenCandidates` di `antiRepeat.ts`, `weightedOrder` di `shuffle.ts`, `all()` dan `topTag` di `trackCache.ts`, `ctx` di `activity.ts`, `appendToQueueEnd` di `lib/metrolist/queue.ts`; `MusicProvider.tsx` (antrean pintar, sumber `recommendation`, backup dan hapus), `SearchView.tsx`, `HomeView.tsx`, `ChartsView.tsx` (hasil masuk cache dengan label) |
+| 7 (bagian 2) | `lib/reco/queueLabels.ts`, `lib/reco/queueStore.ts`, `lib/reco/homeShelves.ts` (+ test); `homeShelf` di `config.ts`, `StoredQueue` di `types.ts`, `gatherCandidates` dan `takeDiverse` diekspor dari `smartQueue.ts`; `MusicProvider.tsx` (daftar id rekomendasi, simpan dan pulihkan antrean, lagu pulihan hanya di-cue), `NowPlayingSheet.tsx` (judul "Rekomendasi"), `HomeView.tsx` (rak "Rekomendasi untukmu" menggantikan "Pilihan cepat") |
 | 8 | test skenario di `lib/reco/*.test.ts`, klik-tes Playwright |
 | 9 | pengukuran request, waktu hitung, ukuran penyimpanan |

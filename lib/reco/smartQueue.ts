@@ -74,16 +74,20 @@ export interface SmartQueueResult {
 
 type Origin = ScoredCandidate['origin'];
 
-interface Entry {
+/** A candidate and where it came from. */
+export interface CandidateEntry {
   track: Track;
   origin: Origin;
 }
+
+/** What gathering candidates needs. SmartQueueInput holds all of it. */
+export type CandidateSources = Pick<SmartQueueInput, 'now' | 'profile' | 'radios' | 'pool' | 'hideVideos'>;
 
 /**
  * Songs of the favourite artists, then songs that appeared next to those in
  * radio lists, strongest first. Only what the cache already holds.
  */
-function favouriteEntries(input: SmartQueueInput, config: RecoConfig): Entry[] {
+function favouriteEntries(input: CandidateSources, config: RecoConfig): CandidateEntry[] {
   const { now, profile, pool } = input;
   const favourites = new Set(
     topArtists(profile, now, config.smartQueue.favoriteArtists, config).map((a) => a.artist)
@@ -115,9 +119,14 @@ function favouriteEntries(input: SmartQueueInput, config: RecoConfig): Entry[] {
     .map((f) => ({ track: f.track, origin: f.origin }));
 }
 
-function gather(input: SmartQueueInput, config: RecoConfig): Entry[] {
+/**
+ * The candidates, before screening: the songs of the radio lists first, then
+ * the songs of the favourite artists and their neighbours. No duplicates, no
+ * videos when they are hidden, at most `maxCandidates`.
+ */
+export function gatherCandidates(input: CandidateSources, config: RecoConfig): CandidateEntry[] {
   const seen = new Set<string>();
-  const out: Entry[] = [];
+  const out: CandidateEntry[] = [];
   const add = (track: Track, origin: Origin) => {
     if (!track || !track.videoId || seen.has(track.videoId)) return;
     if (input.hideVideos && track.type === 'VIDEO') return;
@@ -134,7 +143,7 @@ function gather(input: SmartQueueInput, config: RecoConfig): Entry[] {
  * `maxPerArtist` songs among the picks. When too few other songs exist, the
  * skipped ones fill the rest in their order.
  */
-function takeDiverse(ordered: readonly ScoredCandidate[], count: number, maxPerArtist: number): ScoredCandidate[] {
+export function takeDiverse(ordered: readonly ScoredCandidate[], count: number, maxPerArtist: number): ScoredCandidate[] {
   const taken: ScoredCandidate[] = [];
   const skipped: ScoredCandidate[] = [];
   const perArtist = new Map<string, number>();
@@ -161,7 +170,7 @@ export function pickRecommendations(input: SmartQueueInput): SmartQueueResult {
   const { now, profile, history, queue, current } = input;
   const settings = config.smartQueue;
 
-  const entries = gather(input, config);
+  const entries = gatherCandidates(input, config);
   const origin = new Map(entries.map((e) => [e.track.videoId, e.origin] as const));
 
   const screened = screenCandidates(

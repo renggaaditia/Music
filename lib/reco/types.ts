@@ -6,7 +6,7 @@
  * because thousands of events are stored.
  */
 
-import type { Track } from '@/lib/metrolist/types';
+import type { RepeatMode, Track } from '@/lib/metrolist/types';
 
 /** What the user did. */
 export type ActivityType =
@@ -124,11 +124,20 @@ export interface RecommendationRecord {
 
 export type ShuffleMode = 'off' | 'standard' | 'smart';
 
+/**
+ * The queue as saved on the phone, so the app can open on the last song.
+ * Only what is needed to put the queue back; the playing position is not kept.
+ */
 export interface StoredQueue {
+  version: 1;
+  /** The queue in play order (the shuffled order when shuffle is on). */
   tracks: Track[];
+  /** The same songs in their original order, as ids; used when shuffle is switched off. */
+  original: string[];
   currentIndex: number;
-  /** videoIds added by the smart queue, so the UI can label them. */
+  shuffle: boolean;
+  repeat: RepeatMode;
+  /** videoIds added by the smart queue, so the queue can label them. */
   recommended: string[];
-  shuffle: ShuffleMode;
   savedAt: number;
 }

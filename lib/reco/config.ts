@@ -71,6 +71,17 @@ export interface RecoConfig {
     /** Favourite artists whose songs and neighbours join the candidates. */
     favoriteArtists: number;
   };
+  /** The "Rekomendasi untukmu" shelf on Beranda. */
+  homeShelf: {
+    /** Cards on the shelf. */
+    limit: number;
+    /** Fewer songs than this and the shelf stays hidden, so it never looks half empty. */
+    minTracks: number;
+    /** Songs played lately whose cached radio lists feed the shelf. */
+    recentSeeds: number;
+    /** Best-loved songs whose cached radio lists feed the shelf. */
+    favouriteSeeds: number;
+  };
   scoring: {
     /** A taste score at or above this counts as fully loved (about one like). */
     fullAffinity: number;
@@ -127,6 +138,7 @@ export const DEFAULT_RECO_CONFIG: RecoConfig = {
     temperature: 0.3,
     favoriteArtists: 5,
   },
+  homeShelf: { limit: 12, minTracks: 4, recentSeeds: 3, favouriteSeeds: 3 },
   scoring: {
     fullAffinity: 3,
     recentWeights: [1, 0.7, 0.5],

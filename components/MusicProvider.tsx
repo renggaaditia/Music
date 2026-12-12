@@ -43,6 +43,8 @@ import {
 import { recentFromHistory, screenRadio, skipsFromProfile } from '@/lib/reco/antiRepeat';
 import { DEFAULT_RECO_CONFIG } from '@/lib/reco/config';
 import { getProfile, resetProfile } from '@/lib/reco/profile';
+import { pruneRecommended, releaseRecommended } from '@/lib/reco/queueLabels';
+import { clearSavedQueue, loadSavedQueue, restoreQueue, saveQueue } from '@/lib/reco/queueStore';
 import { fetchRadio } from '@/lib/reco/radio';
 import {
   clearRecHistory,
@@ -304,6 +306,30 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   /** Tracks the smart queue added (lib/reco/smartQueue.ts), so their plays are labelled and the queue can show it. */
   const recommendedIdsRef = useRef<ReadonlySet<string>>(new Set());
   const [recommendedIds, setRecommendedIds] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * The song of the queue restored at launch (lib/reco/queueStore.ts). It is
+   * cued and paused, and until the user plays it (or picks another song)
+   * nothing is logged for it and the smart queue does not ask for a radio.
+   * The ref is for code that runs outside React's render, the state is for effects.
+   */
+  const [restoredCueId, setRestoredCueId] = useState<string | null>(null);
+  const restoredCueRef = useRef<string | null>(null);
+  const setRecommended = useCallback((next: ReadonlySet<string>) => {
+    recommendedIdsRef.current = next;
+    setRecommendedIds(next);
+  }, []);
+  /** The user started a queue of their own: nothing in it counts as a recommendation until the smart queue adds more. */
+  const clearRecommended = useCallback(() => {
+    if (recommendedIdsRef.current.size > 0) setRecommended(new Set());
+  }, [setRecommended]);
+  /** The user chose this song themselves, so it no longer counts as a recommendation. */
+  const takeOver = useCallback(
+    (videoId: string) => {
+      const next = releaseRecommended(recommendedIdsRef.current, videoId);
+      if (next !== recommendedIdsRef.current) setRecommended(next);
+    },
+    [setRecommended]
+  );
   /** Why the current track is about to stop; 'user' unless the player says otherwise. */
   const endReasonRef = useRef<EndReason>('user');
   const queueStateRef = useRef(queueState);
@@ -336,6 +362,19 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     listenSessionRef.current = started.session;
     recordListening(events.concat(started.events));
   }, []);
+
+  /** A song starts: the listening log and the play history count it. */
+  const countPlay = useCallback(
+    (track: Track) => {
+      beginListening(track);
+      setHistory((prev) => {
+        const updated = recordTrackPlay(prev, track);
+        saveHistory(updated);
+        return updated;
+      });
+    },
+    [beginListening]
+  );
 
   /** The track reached its end by itself. Repeat-one replays the same track,
    *  which does not change currentTrack, so its new session starts here. */
@@ -427,16 +466,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     });
     if (picks.length === 0) return;
 
-    recommendedIdsRef.current = new Set([...recommendedIdsRef.current, ...picks.map((p) => p.track.videoId)]);
-    setRecommendedIds(recommendedIdsRef.current);
+    setRecommended(new Set([...recommendedIdsRef.current, ...picks.map((p) => p.track.videoId)]));
     recordRecommended(picks, now);
     setQueueState((prev) => appendToQueueEnd(prev, picks.map((p) => p.track)));
-  }, []);
+  }, [setRecommended]);
 
   // When a song starts and the queue is nearly out, let the smart queue fill it
   const playingId = currentTrack?.videoId;
   useEffect(() => {
     if (!playingId || !settings.autoContinueRadio) return;
+    // A song restored at launch has not been started by the user: no radio request yet
+    if (restoredCueId === playingId) return;
     const state = queueStateRef.current;
     const seed = getCurrentTrack(state);
     if (!seed || seed.videoId !== playingId) return;
@@ -454,7 +494,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [playingId, settings.autoContinueRadio, runSmartQueue]);
+  }, [playingId, settings.autoContinueRadio, restoredCueId, runSmartQueue]);
+
+  // Songs that left the queue (removed, or the queue replaced by a list the user started) are no longer recommendations
+  useEffect(() => {
+    const next = pruneRecommended(recommendedIdsRef.current, queueState.queue);
+    if (next !== recommendedIdsRef.current) setRecommended(next);
+  }, [queueState.queue, setRecommended]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -555,6 +601,19 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setSearchHistory(loaded.searchHistory);
       setSavedCollection(loaded.savedCollection);
       setHydrated(true);
+
+      // Reopen on the last queue (lib/reco/queueStore.ts): the song is cued and paused.
+      // It is not logged and no radio is asked for until the user plays it.
+      const saved = loadSavedQueue();
+      if (saved && queueStateRef.current.queue.length === 0) {
+        const { state, recommended } = restoreQueue(saved);
+        const first = state.queue[state.currentIndex];
+        restoredCueRef.current = first.videoId;
+        setRestoredCueId(first.videoId);
+        recommendedIdsRef.current = recommended;
+        setRecommendedIds(recommended);
+        setQueueState(state);
+      }
     });
     return () => {
       active = false;
@@ -641,8 +700,14 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
               }
               ev.target.setVolume(volumeRef.current);
               if (!isMutedRef.current) ev.target.unMute();
-              if (lastLoadedVideoIdRef.current) {
-                ev.target.loadVideoById(lastLoadedVideoIdRef.current);
+              const waiting = lastLoadedVideoIdRef.current;
+              if (waiting) {
+                // A song restored at launch waits for the user: cue it, do not play it
+                if (restoredCueRef.current === waiting && !intendedPlayingRef.current && ev.target.cueVideoById) {
+                  ev.target.cueVideoById(waiting);
+                } else {
+                  ev.target.loadVideoById(waiting);
+                }
               }
             },
             onStateChange: (ev) => {
@@ -755,12 +820,14 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     lastLoadedVideoIdRef.current = currentTrack.videoId;
+    // The song restored at launch is only cued; it counts as played when the user starts it
+    const restored = restoredCueRef.current === currentTrack.videoId;
 
     if (ytReadyRef.current && ytPlayerRef.current) {
       try {
         const shouldCuePaused =
           !intendedPlayingRef.current &&
-          settingsRef.current.keepPausedOnSongChange;
+          (restored || settingsRef.current.keepPausedOnSongChange);
         if (shouldCuePaused && ytPlayerRef.current.cueVideoById) {
           ytPlayerRef.current.cueVideoById(currentTrack.videoId);
         } else {
@@ -781,14 +848,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setCurrentTime(0);
       setDuration(currentTrack.duration ?? 210);
 
-      beginListening(currentTrack);
-
-      // Record play in Metrolist history
-      setHistory((prev) => {
-        const updated = recordTrackPlay(prev, currentTrack);
-        saveHistory(updated);
-        return updated;
-      });
+      if (!restored) countPlay(currentTrack);
 
       // Fetch Lyrics
       setLyricsLoading(true);
@@ -820,6 +880,25 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack?.videoId]);
+
+  // The song restored at launch waits, cued. When the user presses play it starts like any other song and is
+  // counted then. When another song takes over, or the queue empties, it is an ordinary song again.
+  useEffect(() => {
+    if (!restoredCueId || restoredCueRef.current !== restoredCueId) return;
+    const sameSong = !!currentTrack && currentTrack.videoId === restoredCueId;
+    if (sameSong && !isPlaying) return;
+    restoredCueRef.current = null;
+    queueMicrotask(() => {
+      if (sameSong && currentTrack) countPlay(currentTrack);
+      setRestoredCueId(null);
+    });
+  }, [restoredCueId, currentTrack, isPlaying, countPlay]);
+
+  // Keep the saved queue current, so a closed or killed app reopens on it
+  useEffect(() => {
+    if (!hydrated) return;
+    saveQueue(queueState, recommendedIds);
+  }, [hydrated, queueState, recommendedIds]);
 
   // Non-focus-stealing Web Audio Thread Keep-Alive + Browser Tab Title Sync
   useEffect(() => {
@@ -988,6 +1067,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const playTrack = useCallback((track: Track, contextQueue?: Track[]) => {
     pendingSourceRef.current = 'user';
+    clearRecommended();
     userPausedRef.current = false;
     intendedPlayingRef.current = true;
     bgRecoveryCountRef.current = 0;
@@ -1001,7 +1081,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     }
-  }, [shuffleTracks]);
+  }, [shuffleTracks, clearRecommended]);
 
   const play = useCallback(() => {
     if (!currentTrack) return;
@@ -1217,11 +1297,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const playNextInQueue = useCallback(
     (track: Track) => {
       const wasEmpty = queueState.queue.length === 0;
+      takeOver(track.videoId);
       setQueueState((prev) => insertPlayNext(prev, track));
       if (wasEmpty) setIsPlaying(true);
       showToast(`Playing "${track.title}" next`);
     },
-    [queueState.queue.length, showToast]
+    [queueState.queue.length, showToast, takeOver]
   );
 
   const addTrackToQueue = useCallback(
@@ -1496,6 +1577,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     saveHistory([]);
     clearActivityLog();
     clearRecHistory();
+    clearSavedQueue();
     resetProfile();
     clearTrackCache();
     showToast('Listening history cleared');
