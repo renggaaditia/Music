@@ -16,6 +16,7 @@ import {
   advanceQueue,
   appendRadioContinuation,
   getCurrentTrack,
+  type ShuffleStrategy,
 } from './queue';
 import {
   parseLrcLyrics,
@@ -210,6 +211,47 @@ test('QueueEngine advanceQueue handles repeat off / all / one and appendRadioCon
     state.queue.map((t) => t.videoId),
     ['t1', 't2', 's4', 's5']
   );
+});
+
+test('shuffle uses the strategy it is given, turning it off needs none, and without one the plain shuffle stays', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => makeTrack(id));
+  const calls: Array<[string[], string | null]> = [];
+  const reverse: ShuffleStrategy = (tracks, current) => {
+    calls.push([tracks.map((t) => t.videoId), current ? current.videoId : null]);
+    const rest = tracks.filter((t) => !current || t.videoId !== current.videoId).reverse();
+    return current ? [current, ...rest] : rest;
+  };
+  const idsOf = (tracks: Track[]) => tracks.map((t) => t.videoId);
+
+  let state = playTrackInQueue(createQueueState(), b, [a, b, c, d]);
+  state = toggleShuffleQueue(state, undefined, reverse);
+  assert.deepEqual(calls, [[['a', 'b', 'c', 'd'], 'b']]);
+  assert.deepEqual(idsOf(state.queue), ['b', 'd', 'c', 'a']);
+  assert.equal(state.currentIndex, 0);
+  assert.equal(state.shuffle, true);
+
+  // off: the original order comes back and the strategy is not asked again
+  state = toggleShuffleQueue(state, undefined, reverse);
+  assert.deepEqual(idsOf(state.queue), ['a', 'b', 'c', 'd']);
+  assert.equal(state.currentIndex, 1);
+  assert.equal(calls.length, 1);
+
+  // on again, then a new list: the strategy orders it with the chosen track first
+  state = toggleShuffleQueue(state, undefined, reverse);
+  state = playTrackInQueue(state, c, [a, b, c, d], undefined, reverse);
+  assert.deepEqual(calls[2], [['a', 'b', 'c', 'd'], 'c']);
+  assert.deepEqual(idsOf(state.queue), ['c', 'd', 'b', 'a']);
+  assert.deepEqual(idsOf(state.originalQueue), ['a', 'b', 'c', 'd']);
+
+  // nothing playing: the strategy gets no current track
+  const empty = toggleShuffleQueue(createQueueState(), undefined, reverse);
+  assert.deepEqual(calls[3], [[], null]);
+  assert.equal(empty.shuffle, true);
+
+  // no strategy: the plain shuffle, same as before
+  const plain = toggleShuffleQueue(playTrackInQueue(createQueueState(), b, [a, b, c, d]), () => 0.25);
+  assert.equal(plain.queue[0].videoId, 'b');
+  assert.deepEqual(idsOf(plain.queue).sort(), ['a', 'b', 'c', 'd']);
 });
 
 test('appendRadioContinuation gives the screen what is left after the usual checks, and the limit counts after it', () => {

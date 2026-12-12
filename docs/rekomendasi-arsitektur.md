@@ -1,8 +1,8 @@
 # RMusic: arsitektur mesin rekomendasi
 
-Status: Phase 6 selesai di sisi logika dan radio. Phase 7 sampai 9 masih rancangan.
-Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5), anti-ulang pada lanjutan radio (Phase 6).
-Sudah ada tapi belum bisa dipakai dari layar: acak pintar (Phase 6, menunggu pilihan tampilan) dan penilaian kandidat (Phase 5). Tombol Acak di pemutar tetap acak biasa.
+Status: Phase 6 selesai. Phase 7 sampai 9 masih rancangan.
+Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5), anti-ulang pada lanjutan radio dan acak pintar pada tombol Acak (Phase 6).
+Penilaian kandidat (Phase 5) dipakai acak pintar tanpa faktor penemuan, dan dipakai penuh oleh Smart Queue di Phase 7. Tombol Acak di pemutar tetap satu tombol tanpa pemilih mode, dan isinya sekarang acak pintar.
 Tipe data: `lib/reco/types.ts`. Angka yang bisa diatur: `lib/reco/config.ts`.
 
 ## Prinsip
@@ -141,7 +141,7 @@ Aturan yang ditambahkan saat Phase 5:
 - Faktor konteks `null` kalau tidak ada lagu yang sedang diputar.
 - Kandidat yang genre, artis, perilaku, dan konteksnya semua `null` (hanya faktor penemuan yang ada) mendapat skor 0. Lagu baru tanpa bukti kecocokan tidak boleh menjadi peringkat satu.
 - Urutan: skor tertinggi dulu, lalu cakupan data lebih besar, lalu urutan asli.
-- Penilaian belum dipanggil dari layar. Acak pintar menerimanya sebagai masukan, dan Smart Queue memakainya di Phase 7.
+- Penilaian sudah dipanggil dari layar oleh acak pintar lewat `lib/reco/shuffleTaste.ts`, tanpa faktor penemuan (lihat bagian Shuffle). Smart Queue memakainya penuh di Phase 7.
 
 ## Anti-ulang (Phase 6, sudah terpasang di radio)
 
@@ -166,16 +166,30 @@ Cara kerja pengatur jarak artis:
 
 ## Shuffle (Phase 6)
 
-Kode: `lib/reco/shuffle.ts`. Dua mode, `standard` dan `smart` (tipe `ShuffleMode` di `types.ts`, nilai ketiganya `off`).
+Kode: `lib/reco/shuffle.ts` (mengurutkan) dan `lib/reco/shuffleTaste.ts` (menyambung ke selera). Dua mode, `standard` dan `smart` (tipe `ShuffleMode` di `types.ts`, nilai ketiganya `off`).
 
-- **Acak biasa**: Fisher-Yates, setiap lagu tepat sekali, lagu yang sedang diputar tetap di depan, selera tidak dipakai. Langkahnya sama persis dengan yang dulu ada di `queue.ts`; sekarang `queue.ts` memakai `fisherYates` dan `standardShuffle` dari `shuffle.ts`, jadi hanya ada satu sumber. Tombol Acak di pemutar memakai ini dan perilakunya tidak berubah: mati mengembalikan urutan awal.
-- **Acak pintar** (`smartShuffle`, belum bisa dipilih dari layar):
+Tombol Acak di pemutar tetap satu tombol, tanpa pemilih mode. Mode yang dipakai saat Acak menyala diatur oleh satu nilai di `config.ts`, `defaultShuffleMode`, bawaannya `smart`. Kalau diubah ke `standard`, tombol Acak kembali ke acak biasa tanpa mengubah kode lain.
+
+- **Acak biasa** (`standardShuffle`): Fisher-Yates, setiap lagu tepat sekali, lagu yang sedang diputar tetap di depan, selera tidak dipakai. Langkahnya sama persis dengan yang dulu ada di `queue.ts`; sekarang `queue.ts` memakai `fisherYates` dan `standardShuffle` dari `shuffle.ts`, jadi hanya ada satu sumber. Saat Acak dimatikan, urutan awal kembali.
+- **Acak pintar** (`smartShuffle`, bawaan tombol Acak):
   1. Setiap lagu mendapat kunci acak berbobot (Efraimidis-Spirakis) dengan berat `exp(kecocokan / suhu)`, suhu 0.35, kecocokan dibatasi 0 sampai 1. Lagu yang cocok cenderung di depan, tapi urutannya tidak bisa ditebak. Suhu lebih rendah mengikuti selera lebih ketat, suhu lebih tinggi mendekati acak biasa.
   2. Lagu yang baru diputar dipindah ke belakang.
   3. Sisanya dicampur per jendela 10 posisi: sekitar 70% lagu yang sudah dikenal dan 30% lagu baru (`knownShare`). Porsi lagu baru dibatasi jumlah lagu baru yang benar-benar ada, jadi 2 lagu baru di antara 50 lagu tersebar dan tidak menumpuk di depan. Kalau isinya hanya satu jenis, tidak ada pencampuran paksa.
   4. Jarak artis dirapikan dengan `spaceArtists` yang sama seperti anti-ulang, dan lagu yang sedang diputar ikut dihitung.
-  Mesin ini menerima `fit(lagu)` (0 sampai 1) dan `known(lagu)` sebagai fungsi, jadi tidak menyimpan apa pun dan tidak menghitung selera sendiri. Penyambungannya ke `score.ts` dan profil dikerjakan bersama tampilan pemilih mode.
-- Tampilan pemilih mode (tiga rancangan A, B, C sudah dikirim sebagai gambar) menunggu pilihan. Sebelum itu, layar pemutar tidak diubah.
+  Mesin ini menerima `fit(lagu)` (0 sampai 1), `known(lagu)`, dan daftar lagu yang baru diputar sebagai masukan, jadi tidak menyimpan apa pun dan tidak menghitung selera sendiri.
+
+### Penyambung selera (`shuffleTaste.ts`)
+
+- `fit` adalah skor dari `score.ts` tanpa faktor penemuan: genre, artis, perilaku, dan konteks, dengan bobot dari `config.weights`. Faktor penemuan dibuang karena acak pintar sudah punya campuran lagu dikenal dan baru sendiri, dan "belum pernah diputar" tidak berkata apa pun soal cocok atau tidak. Lagu tanpa bukti kecocokan sama sekali bernilai 0.
+- Untuk pengguna baru (kurang dari 20 kejadian), faktor artis dan perilaku belum dipercaya, jadi kecocokan hanya datang dari genre dan konteks. Tanpa data sama sekali, semua lagu bernilai 0 dan hasilnya acak biasa dengan artis yang disebar.
+- Konteks memakai lagu yang sedang diputar dan dua lagu sebelumnya, dengan bobot 1, 0.7, dan 0.5 seperti penilaian kandidat.
+- `known` berarti lagu itu pernah diputar atau dilewati: ada di riwayat putar, di 50 putaran terakhir profil, atau punya skor lagu atau skor skip di profil.
+- `recent` memakai aturan yang sama dengan anti-ulang: 50 lagu terakhir atau 6 jam terakhir, dihitung dari riwayat putar.
+- Data diambil dari profil (`getProfile()`), riwayat putar (`historyRef` di `MusicProvider`), dan cache lagu (`getTrackCache()`). Lagu yang belum ada di cache dibuatkan data kosong dari lagu itu sendiri, tanpa menebak apa pun.
+- `queue.ts` tidak tahu soal selera. Ia menerima fungsi `ShuffleStrategy` sebagai parameter: `toggleShuffleQueue(state, rng, strategy)` dan `playTrackInQueue(state, track, context, rng, strategy)`. Tanpa strategi, perilakunya sama seperti sebelumnya, jadi `queue.ts` tetap bisa dites sendiri. `MusicProvider` memberikan `shuffleForQueue`.
+- Lagu yang naik dari antrean saat Acak menyala dicatat dengan sumber `smart_shuffle` (atau `shuffle` kalau `defaultShuffleMode` diubah ke `standard`). Lagu dari radio tetap `radio`, dan lagu yang diketuk pengguna tetap `user`.
+- Waktu hitung, diukur di mesin uji tanpa GPU: sekitar 9 ms untuk 500 lagu dan 29 ms untuk 1500 lagu. Pengukuran di HP dikerjakan di Phase 9.
+- Tombol "Shuffle" di Jelajah, Disukai, playlist, dan album tidak diubah. Tombol itu memilih lagu awal secara acak lalu memutar berurutan. Kalau Acak di pemutar sedang menyala, daftarnya ikut diacak pintar.
 
 ## Smart Queue (Phase 7)
 
@@ -235,7 +249,7 @@ Ukuran gabungan semua kunci belum diukur, diukur di Phase 9. Kalau penuh, data t
 | 3 | `lib/reco/activity.ts` (+ test), hook di `MusicProvider.tsx`, batas riwayat di `storage.ts` |
 | 4 | `lib/reco/profile.ts` (+ test) |
 | 5 | `lib/reco/similarity.ts`, `lib/reco/score.ts`, `lib/reco/trackCache.ts`, `lib/reco/radio.ts`, `lib/reco/noFakeData.test.ts` (+ test); fallback `SEED_TRACKS` dihapus dari `app/api/music/up-next` dan `home`; `ChartsView.tsx` dan `MusicProvider.tsx` disesuaikan |
-| 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts` (+ test); `lib/metrolist/queue.ts` (parameter `screen`, memakai `shuffle.ts`), `MusicProvider.tsx` (dua titik radio); pemilih mode acak di pemutar menunggu pilihan tampilan |
+| 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts`, `lib/reco/shuffleTaste.ts` (+ test); `lib/metrolist/queue.ts` (parameter `screen` dan `ShuffleStrategy`, memakai `shuffle.ts`), `MusicProvider.tsx` (dua titik radio, tombol Acak, pemutaran saat Acak menyala); `defaultShuffleMode` di `config.ts` |
 | 7 | `lib/reco/smartQueue.ts`, `lib/reco/queueStore.ts`; label antrean; rak Beranda |
 | 8 | test skenario di `lib/reco/*.test.ts`, klik-tes Playwright |
 | 9 | pengukuran request, waktu hitung, ukuran penyimpanan |

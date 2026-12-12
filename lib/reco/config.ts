@@ -4,6 +4,8 @@
  * config to every engine function.
  */
 
+import type { ShuffleMode } from './types';
+
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -47,6 +49,8 @@ export interface RecoConfig {
     artistMaxPer10: number;
     skipCooldownMs: number;
   };
+  /** What the Acak button does when it turns shuffle on. There is no mode picker. */
+  defaultShuffleMode: Exclude<ShuffleMode, 'off'>;
   smartShuffle: {
     /** Lower = follows taste more strictly, higher = more random. */
     temperature: number;
@@ -105,6 +109,7 @@ export const DEFAULT_RECO_CONFIG: RecoConfig = {
     artistMaxPer10: 2,
     skipCooldownMs: 24 * HOUR,
   },
+  defaultShuffleMode: 'smart',
   smartShuffle: { temperature: 0.35, knownShare: 0.7 },
   smartQueue: {
     triggerRemaining: 2,

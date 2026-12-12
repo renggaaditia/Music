@@ -2,6 +2,13 @@ import { standardShuffle } from '../reco/shuffle';
 import { filterTracksByPreferences } from './recommendations';
 import type { PlayerSettings, RepeatMode, Track } from './types';
 
+/**
+ * How a list is put in shuffled order: `current` first (null when nothing
+ * plays), every other track once. The queue uses the plain shuffle unless the
+ * caller gives another, such as the taste-aware one in lib/reco/shuffleTaste.ts.
+ */
+export type ShuffleStrategy = (tracks: readonly Track[], current: Track | null) => Track[];
+
 export interface QueueState {
   queue: Track[];
   originalQueue: Track[];
@@ -31,7 +38,8 @@ export function playTrackInQueue(
   state: QueueState,
   track: Track,
   contextTracks?: Track[],
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  shuffle?: ShuffleStrategy
 ): QueueState {
   const baseList =
     contextTracks && contextTracks.length > 0
@@ -43,7 +51,7 @@ export function playTrackInQueue(
   const normalizedList = existingIdx >= 0 ? [...baseList] : [track, ...baseList];
 
   if (state.shuffle) {
-    const shuffled = standardShuffle(normalizedList, track, rng);
+    const shuffled = shuffle ? shuffle(normalizedList, track) : standardShuffle(normalizedList, track, rng);
     return {
       ...state,
       originalQueue: normalizedList,
@@ -185,22 +193,24 @@ export function reorderQueue(
  */
 export function toggleShuffleQueue(
   state: QueueState,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  shuffle?: ShuffleStrategy
 ): QueueState {
   const activeTrack = getCurrentTrack(state);
+  const order: ShuffleStrategy = shuffle ?? ((tracks, current) => standardShuffle(tracks, current, rng));
 
   if (!state.shuffle) {
     if (!activeTrack) {
       return {
         ...state,
         shuffle: true,
-        queue: standardShuffle(state.queue, null, rng),
+        queue: order(state.queue, null),
       };
     }
     return {
       ...state,
       shuffle: true,
-      queue: standardShuffle(state.originalQueue, activeTrack, rng),
+      queue: order(state.originalQueue, activeTrack),
       currentIndex: 0,
     };
   }

@@ -22,6 +22,7 @@ import {
   reorderQueue,
   toggleShuffleQueue,
   type QueueState,
+  type ShuffleStrategy,
 } from '@/lib/metrolist/queue';
 import { DEFAULT_SETTINGS, lockSettings } from '@/lib/metrolist/seed';
 import {
@@ -41,7 +42,8 @@ import {
 import { recentFromHistory, screenRadio, skipsFromProfile } from '@/lib/reco/antiRepeat';
 import { getProfile, resetProfile } from '@/lib/reco/profile';
 import { fetchRadio } from '@/lib/reco/radio';
-import { clearTrackCache } from '@/lib/reco/trackCache';
+import { shuffleForQueue, shuffleSource } from '@/lib/reco/shuffleTaste';
+import { buildMeta, clearTrackCache, getTrackCache } from '@/lib/reco/trackCache';
 import type { PlaySource } from '@/lib/reco/types';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
@@ -303,7 +305,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       (radioIdsRef.current.has(track.videoId)
         ? 'radio'
         : queueStateRef.current.shuffle
-          ? 'shuffle'
+          ? shuffleSource()
           : 'queue');
     pendingSourceRef.current = null;
     const started = startSession(track, src, getActivityLog().concat(events), now);
@@ -337,6 +339,21 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       queue: state.queue,
       recent: recentFromHistory(played),
       skipped: skipsFromProfile(getProfile(), played, now),
+    });
+  }, []);
+
+  /**
+   * How the queue is put in shuffled order: by the user's taste, with the
+   * playing track first and every track kept once (lib/reco/shuffleTaste.ts).
+   */
+  const shuffleTracks = useCallback<ShuffleStrategy>((tracks, current) => {
+    const now = Date.now();
+    const cache = getTrackCache();
+    return shuffleForQueue(tracks, current, {
+      now,
+      profile: getProfile(),
+      history: historyRef.current,
+      metaOf: (track) => cache.get(track.videoId) ?? buildMeta(track, now),
     });
   }, []);
 
@@ -896,7 +913,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     userPausedRef.current = false;
     intendedPlayingRef.current = true;
     bgRecoveryCountRef.current = 0;
-    setQueueState((prev) => playTrackInQueue(prev, track, contextQueue));
+    setQueueState((prev) => playTrackInQueue(prev, track, contextQueue, undefined, shuffleTracks));
     setIsPlaying(true);
     if (ytReadyRef.current && ytPlayerRef.current) {
       try {
@@ -906,7 +923,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     }
-  }, []);
+  }, [shuffleTracks]);
 
   const play = useCallback(() => {
     if (!currentTrack) return;
@@ -1148,8 +1165,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleShuffle = useCallback(() => {
-    setQueueState((prev) => toggleShuffleQueue(prev));
-  }, []);
+    setQueueState((prev) => toggleShuffleQueue(prev, undefined, shuffleTracks));
+  }, [shuffleTracks]);
 
   const cycleRepeat = useCallback(() => {
     setQueueState((prev) => ({ ...prev, repeat: cycleRepeatMode(prev.repeat) }));
