@@ -1,3 +1,4 @@
+import { DEFAULT_RECO_CONFIG } from '@/lib/reco/config';
 import { createInitialSeedState, DEFAULT_SETTINGS, LEGACY_SEED } from './seed';
 import type { PlayEvent, PlayerSettings, Track, UserPlaylist } from './types';
 
@@ -155,7 +156,7 @@ function purgeLegacySeedData() {
 export function saveHistory(history: PlayEvent[]) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(KEYS.HISTORY, JSON.stringify(history.slice(0, 120)));
+    window.localStorage.setItem(KEYS.HISTORY, JSON.stringify(history.slice(0, DEFAULT_RECO_CONFIG.limits.legacyHistoryTracks)));
   } catch {
     // ignore quota errors
   }

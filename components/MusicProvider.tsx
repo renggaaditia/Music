@@ -24,6 +24,21 @@ import {
   type QueueState,
 } from '@/lib/metrolist/queue';
 import { DEFAULT_SETTINGS, lockSettings } from '@/lib/metrolist/seed';
+import {
+  clearActivityLog,
+  endSession,
+  getActivityLog,
+  recordActivity,
+  replaceActivityLog,
+  sanitizeLog,
+  searchEvent,
+  simpleEvent,
+  startSession,
+  updateProgress,
+  type EndReason,
+  type ListeningSession,
+} from '@/lib/reco/activity';
+import type { PlaySource } from '@/lib/reco/types';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
   loadLibraryState,
@@ -239,6 +254,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const ytReadyRef = useRef(false);
   const lastLoadedVideoIdRef = useRef<string | null>(null);
   const nextTrackRef = useRef<(manual?: boolean) => void>(() => {});
+  const markNaturalEndRef = useRef<() => void>(() => {});
   const radioFetchingRef = useRef<string | null>(null);
 
   // Background playback refs
@@ -255,6 +271,50 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const lastTickMsRef = useRef<number>(0);
 
   const currentTrack = useMemo(() => getCurrentTrack(queueState), [queueState]);
+
+  // Listening tracker (lib/reco/activity.ts): one session per playing track
+  const listenSessionRef = useRef<ListeningSession | null>(null);
+  /** Set by playTrack so the next session is marked as the user's own pick. */
+  const pendingSourceRef = useRef<PlaySource | null>(null);
+  /** Tracks that came from YouTube radio continuation. */
+  const radioIdsRef = useRef<Set<string>>(new Set());
+  /** Why the current track is about to stop; 'user' unless the player says otherwise. */
+  const endReasonRef = useRef<EndReason>('user');
+  const queueStateRef = useRef(queueState);
+  useEffect(() => {
+    queueStateRef.current = queueState;
+  }, [queueState]);
+
+  const beginListening = useCallback((track: Track) => {
+    const now = Date.now();
+    const prev = listenSessionRef.current;
+    const events = prev ? endSession(prev, endReasonRef.current, now) : [];
+    endReasonRef.current = 'user';
+    const src: PlaySource =
+      pendingSourceRef.current ??
+      (radioIdsRef.current.has(track.videoId)
+        ? 'radio'
+        : queueStateRef.current.shuffle
+          ? 'shuffle'
+          : 'queue');
+    pendingSourceRef.current = null;
+    const started = startSession(track, src, getActivityLog().concat(events), now);
+    listenSessionRef.current = started.session;
+    recordActivity(events.concat(started.events));
+  }, []);
+
+  /** The track reached its end by itself. Repeat-one replays the same track,
+   *  which does not change currentTrack, so its new session starts here. */
+  const markNaturalEnd = useCallback(() => {
+    endReasonRef.current = 'ended';
+    const q = queueStateRef.current;
+    const track = getCurrentTrack(q);
+    if (q.repeat === 'one' && track) beginListening(track);
+  }, [beginListening]);
+
+  const markRadioTracks = useCallback((tracks: Track[]) => {
+    for (const t of tracks) radioIdsRef.current.add(t.videoId);
+  }, []);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -509,6 +569,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
                   showToast('Sleep timer paused at end of track');
                   return;
                 }
+                markNaturalEndRef.current();
                 nextTrackRef.current(false);
               }
             },
@@ -518,6 +579,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
                 const now = Date.now();
                 if (now - lastAutoSkipAtRef.current > 2500) {
                   lastAutoSkipAtRef.current = now;
+                  endReasonRef.current = 'error';
                   showToast('Track unavailable — skipping to next');
                   nextTrackRef.current(false);
                 }
@@ -579,6 +641,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setCurrentTime(0);
       setDuration(currentTrack.duration ?? 210);
 
+      beginListening(currentTrack);
+
       // Record play in Metrolist history
       setHistory((prev) => {
         const updated = recordTrackPlay(prev, currentTrack);
@@ -621,6 +685,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           );
           const data = (await res.json()) as { tracks?: Track[] };
           if (!cancelled && data.tracks && data.tracks.length > 0) {
+            markRadioTracks(data.tracks);
             setQueueState((prev) =>
               appendRadioContinuation(prev, data.tracks!, settings, 12)
             );
@@ -784,6 +849,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           maxDur
         );
         if (reachedEnd) {
+          markNaturalEndRef.current();
           nextTrackRef.current(false);
           return 0;
         }
@@ -804,6 +870,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const playTrack = useCallback((track: Track, contextQueue?: Track[]) => {
+    pendingSourceRef.current = 'user';
     userPausedRef.current = false;
     intendedPlayingRef.current = true;
     bgRecoveryCountRef.current = 0;
@@ -886,6 +953,20 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     nextTrackRef.current = nextTrack;
   }, [nextTrack]);
+
+  useEffect(() => {
+    markNaturalEndRef.current = markNaturalEnd;
+  }, [markNaturalEnd]);
+
+  // Listening tracker: follow the furthest position so a finished song counts
+  // as complete even if the app closes before the next one starts.
+  useEffect(() => {
+    const session = listenSessionRef.current;
+    if (!session || !currentTrack || session.v !== currentTrack.videoId) return;
+    const res = updateProgress(session, currentTime, duration || null, Date.now());
+    listenSessionRef.current = res.session;
+    recordActivity(res.events);
+  }, [currentTime, duration, currentTrack]);
 
   const prevTrack = useCallback(() => {
     if (currentTime > 4) {
@@ -1070,6 +1151,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         );
         const data = (await res.json()) as { tracks?: Track[] };
         if (data.tracks && data.tracks.length > 0) {
+          markRadioTracks(data.tracks);
           setQueueState((prev) =>
             appendRadioContinuation(prev, data.tracks!, settings, 20)
           );
@@ -1078,7 +1160,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     },
-    [playTrack, settings, showToast]
+    [playTrack, settings, showToast, markRadioTracks]
   );
 
   const setSleepTimer = useCallback(
@@ -1121,6 +1203,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const toggleLike = useCallback(
     (track: Track) => {
+      const wasLiked = likedTracks.some((t) => t.videoId === track.videoId);
+      recordActivity([simpleEvent(wasLiked ? 'unlike' : 'like', track, Date.now())]);
       setLikedTracks((prev) => {
         const exists = prev.some((t) => t.videoId === track.videoId);
         const next = exists
@@ -1131,7 +1215,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [showToast]
+    [likedTracks, showToast]
   );
 
   const createPlaylist = useCallback(
@@ -1209,6 +1293,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const addTrackToPlaylist = useCallback(
     (playlistId: string, track: Track) => {
+      const target = playlists.find((p) => p.id === playlistId);
+      if (target && !target.tracks.some((t) => t.videoId === track.videoId)) {
+        recordActivity([simpleEvent('playlist_add', track, Date.now())]);
+      }
       setPlaylists((prev) => {
         const next = prev.map((pl) => {
           if (pl.id !== playlistId) return pl;
@@ -1275,6 +1363,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const addSearchHistory = useCallback((query: string) => {
     const trimmed = query.trim();
     if (!trimmed) return;
+    const ev = searchEvent(trimmed, Date.now());
+    if (ev) recordActivity([ev]);
     setSearchHistory((prev) => {
       const next = [trimmed, ...prev.filter((q) => q.toLowerCase() !== trimmed.toLowerCase())].slice(0, 12);
       saveSearchHistory(next);
@@ -1290,6 +1380,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const clearPlayHistory = useCallback(() => {
     setHistory([]);
     saveHistory([]);
+    clearActivityLog();
     showToast('Listening history cleared');
   }, [showToast]);
 
@@ -1325,6 +1416,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       savedCollection,
       searchHistory,
       settings,
+      activity: getActivityLog(),
     };
     return JSON.stringify(payload, null, 2);
   }, [history, likedTracks, playlists, savedCollection, searchHistory, settings]);
@@ -1343,6 +1435,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           setHistory(validHistory);
           saveHistory(validHistory);
           importedCount += validHistory.length;
+        }
+        if (Array.isArray(parsed.activity)) {
+          replaceActivityLog(sanitizeLog(parsed.activity));
         }
         if (Array.isArray(parsed.likedTracks)) {
           const validLiked = parsed.likedTracks as Track[];
