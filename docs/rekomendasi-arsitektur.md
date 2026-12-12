@@ -1,6 +1,8 @@
 # RMusic: arsitektur mesin rekomendasi
 
-Status: Phase 2 (rancangan). Belum terhubung ke app.
+Status: Phase 5 selesai. Phase 6 sampai 9 masih rancangan.
+Sudah terhubung ke app: pencatat aktivitas (Phase 3), profil selera (Phase 4), cache lagu dan permintaan radio (Phase 5).
+Sudah ada tapi belum dipakai antrean: kemiripan lagu dan penilaian kandidat (Phase 5). Urutan putar belum berubah, itu mulai di Phase 6 dan 7.
 Tipe data: `lib/reco/types.ts`. Angka yang bisa diatur: `lib/reco/config.ts`.
 
 ## Prinsip
@@ -22,7 +24,7 @@ activity.ts  ---- log event (maks 3000) ----> localStorage rmusic_activity_v1
   v
 profile.ts   ---- skor artis, lagu, label (meluruh) ----> rmusic_profile_v1
   |
-  |      trackCache.ts <---- hasil /api/music/up-next, search, home (cache 24 jam)
+  |      radio.ts + trackCache.ts <---- /api/music/up-next (cache 24 jam)
   |            |  metadata, judul inti, muncul-bersama, label
   v            v
 smartQueue.ts: kumpulkan kandidat -> antiRepeat.ts (saring) -> score.ts (nilai)
@@ -33,6 +35,8 @@ Antrean: lagu pilihan pengguna tetap di depan, rekomendasi ditambah di belakang
   v
 recommendation history (diputar / selesai / di-skip) ----> rmusic_rec_history_v1
 ```
+
+Hasil `search` dan `home` baru masuk ke cache lagu di Phase 7. Sampai saat itu hanya radio yang mengisinya.
 
 ## Pencatatan aktivitas (Phase 3)
 
@@ -71,32 +75,80 @@ Nilai setiap sinyal (bisa diatur di `config.ts`):
 
 Pengguna baru (kurang dari 20 event): faktor perilaku dan artis masih `null`. Urutan memakai peringkat radio YouTube dan konteks lagu sekarang. Beranda tetap memakai data trending asli, bukan lagu contoh.
 
+## Tanpa lagu contoh (Phase 5)
+
+`/api/music/up-next` dan `/api/music/home` tidak lagi mengisi hasil dengan `SEED_TRACKS` saat YouTube Music gagal. Keduanya menjawab status 502 dengan daftar kosong dan `error: "upstream_unavailable"`.
+Beranda dan Jelajah menampilkan pesan gagal dengan tombol "Muat ulang". Pemutar tidak menambah lagu apa pun ke antrean.
+`SEED_TRACKS` tinggal di `lib/metrolist/seed.ts` hanya supaya data contoh lama di HP bisa dikenali dan dihapus. Tes `noFakeData.test.ts` menjaga hal ini.
+
+## Kemiripan lagu dan versi lain (Phase 5)
+
+Kode di `lib/reco/similarity.ts`. Menjawab dua pertanyaan: apakah dua lagu itu lagu yang sama (`isSameSong`), dan seberapa dekat dua lagu yang berbeda (`coSimilarity`, `tagSimilarity`).
+
+Judul inti dibuat dengan cara:
+
+1. Huruf kecil (NFKC), tanda hubung dan kutip diseragamkan, `&` jadi "and", `|` dianggap pemisah seperti ` - `.
+2. Isi `(...)`, `[...]`, `{...}` dibuang. Pengecualian: nomor bagian seperti "(Part 2)", "pt", "vol", "chapter", "act" dipertahankan, karena itu lagu yang berbeda.
+3. Dipecah di ` - `. Bagian akhir yang berisi kata versi dibuang. Nama artis di depan ("Artis - Judul") atau di belakang ("Judul - Artis") dibuang kalau cocok dengan nama artis lagu itu. Nama kanal seperti "VEVO" atau "Topic" ikut dikenali lewat kecocokan sebagian nama (minimal 4 huruf).
+4. Ekor `feat.`, `ft.`, `featuring` dan sisa judul unggahan (official video, official audio, lyric video, lyrics, visualizer, video klip, lirik) dibuang.
+5. Tanda baca dibuang. Kalau hasilnya kosong, dipakai huruf aslinya.
+
+Dua lagu dianggap versi yang sama kalau `videoId` sama, atau judul intinya sama dan salah satu syarat ini terpenuhi:
+
+- ada artis yang sama,
+- salah satunya bertipe VIDEO,
+- salah satunya bertanda turunan: cover, remix, karaoke, nightcore, sped up, slowed, reverb, 8d, lyrics, lyric video, lirik, video lirik.
+
+"Live", "official video", dan "acoustic" bukan tanda turunan lintas artis, jadi "Stay (Live)" milik artis lain tetap lagu yang berbeda.
+`ytmusic-api` selalu mengisi `type: 'SONG'` untuk hasil radio, jadi aturan VIDEO jarang bekerja di radio. Deteksi di radio bergantung pada judul dan artis.
+
+Kemiripan dua lagu berbeda:
+
+- `coSimilarity`: muncul bersama di radio. Hitungan langsung `1 - 0.5^jumlah`, ditambah tetangga bersama (Jaccard, dikecilkan), digabung dengan noisy-OR. `null` kalau tidak ada bukti.
+- `tagSimilarity`: kosinus antar label. `null` kalau salah satu tidak punya label, `0` kalau tidak ada label yang sama.
+
+## Cache lagu dan permintaan radio (Phase 5)
+
+`lib/reco/trackCache.ts` menyimpan metadata lagu, hitungan muncul-bersama, label, dan daftar radio. `lib/reco/radio.ts` (`fetchRadio`) adalah satu-satunya jalan ke `/api/music/up-next`.
+
+- Daftar radio yang berumur kurang dari 24 jam dipakai dari cache, tanpa request.
+- Request gagal (status bukan 2xx, jaringan putus, isi rusak): coba lagi sekali setelah 0,8 detik. Kalau tetap gagal, dipakai daftar lama dari cache, kalau tidak ada hasilnya kosong. Tidak pernah ada lagu karangan.
+- Jawaban 200 dengan daftar kosong tidak diulang dan tidak disimpan.
+- Dua pemanggil untuk lagu yang sama berbagi satu request.
+- Setiap daftar radio mencatat muncul-bersama dua arah antara lagu asal dan isi daftar. Tiap lagu menyimpan paling banyak 30 pasangan terkuat.
+- Batas: 1500 lagu (dipotong ke 90%, yang paling lama dilihat dibuang dulu), 300 daftar radio, daftar radio paling lama 30 hari.
+- Yang disimpan hanya data asli. `core` dan `artistKeys` dihitung ulang saat dibaca. Data rusak atau asing membuat cache mulai kosong.
+- Simpan ditunda 2 detik dan digabung. Kalau `localStorage` penuh, cache dipotong ke separuh yang lebih baru lalu dicoba sekali lagi.
+
 ## Penilaian kandidat (Phase 5)
 
-Bobot awal (bukan formula Spotify, hanya titik mulai):
+Kode di `lib/reco/score.ts`. Bobot awal (bukan formula Spotify, hanya titik mulai):
 
 | Faktor | Bobot | Sumber data nyata |
 |---|---|---|
-| Kemiripan genre (pengganti) | 25% | muncul bersama di radio dengan lagu terakhir, kesamaan label |
-| Preferensi artis | 20% | skor artis di profil |
-| Perilaku mendengar | 25% | skor lagu dikurangi penalti skip |
-| Konteks lagu sekarang | 15% | artis sama atau muncul bersama dengan lagu yang sedang diputar |
-| Penemuan / kesegaran | 15% | belum pernah diputar, atau lama tidak diputar |
+| Kemiripan genre (pengganti) | 25% | muncul bersama di radio dengan lagu yang baru diputar (bobot 1, 0.7, 0.5 untuk tiga lagu terakhir), kesamaan label, dan label yang disukai pengguna |
+| Preferensi artis | 20% | skor artis di profil, penuh di 3 |
+| Perilaku mendengar | 25% | skor lagu dikurangi penalti skip, penuh di 3 |
+| Konteks lagu sekarang | 15% | artis sama (0.7) atau muncul bersama dengan lagu yang sedang diputar |
+| Penemuan / kesegaran | 15% | 1 kalau belum pernah diputar, selain itu naik mendekati 1 dengan paruh waktu 7 hari |
 
 `skor = jumlah(bobot x nilai) / jumlah(bobot faktor yang tidak null)`.
-Semua nilai faktor dinormalkan ke 0..1.
+Semua nilai faktor dinormalkan ke 0..1. Semua angka ada di `config.ts` (`weights`, `scoring`).
+
+Aturan yang ditambahkan saat Phase 5:
+
+- Faktor artis dan perilaku bernilai `null` untuk pengguna baru, dan untuk artis atau lagu yang belum pernah disentuh pengguna. "Belum tahu" tidak dianggap "tidak suka".
+- Faktor konteks `null` kalau tidak ada lagu yang sedang diputar.
+- Kandidat yang genre, artis, perilaku, dan konteksnya semua `null` (hanya faktor penemuan yang ada) mendapat skor 0. Lagu baru tanpa bukti kecocokan tidak boleh menjadi peringkat satu.
+- Urutan: skor tertinggi dulu, lalu cakupan data lebih besar, lalu urutan asli.
+- Penilaian belum dipanggil dari antrean. Itu dimulai di Phase 6 dan 7.
 
 ## Anti-ulang (Phase 6)
 
 Nilai awal (bisa diatur):
 
 - Lagu yang diputar dalam 50 lagu terakhir atau 6 jam terakhir dilewati.
-- Versi lain dari lagu yang sama dibuang. Judul inti dibuat dengan cara:
-  huruf kecil, isi `(...)` dan `[...]` dibuang, akhiran setelah ` - ` yang berisi kata versi dibuang
-  (live, remix, cover, acoustic, sped up, slowed, reverb, lyrics, lyric video, official video, audio,
-  remaster, version, edit, instrumental, karaoke, nightcore, 8d), `feat./ft.` dibuang.
-  Dua lagu dianggap versi sama kalau judul intinya sama dan ada artis yang sama,
-  atau judul intinya sama dan salah satunya bertipe VIDEO.
+- Versi lain dari lagu yang sama dibuang, memakai `isSameSong` dari `similarity.ts` (aturan lengkap ada di bagian Kemiripan lagu dan versi lain).
 - Artis yang sama minimal berjarak 3 lagu, dan paling banyak 2 lagu per 10 lagu.
 - Lagu yang di-skip diberi jeda 24 jam sebelum boleh direkomendasikan lagi.
 - Tidak ada lagu yang sama dua kali dalam satu antrean.
@@ -145,15 +197,17 @@ Antrean disimpan (`rmusic_queue_v1`, tertunda 1 detik) supaya tetap ada setelah 
 | playback_queue | antrean terakhir | `rmusic_queue_v1` | 200 lagu |
 | (cache) | metadata dan radio | `rmusic_track_cache_v1` | 1500 lagu, 24 jam untuk radio |
 
-Perkiraan total di bawah 1 MB (batas `localStorage` sekitar 5 MB). Kalau penuh, data tertua dipotong dulu.
+Ukuran cache lagu sudah diukur dengan 1452 lagu dan 300 daftar radio buatan yang bentuknya sama dengan data asli (sampul googleusercontent, artis berulang, 12 sampai 20 lagu per radio): 970 ribu karakter, rata-rata 448 karakter per lagu, 6,6 pasangan muncul-bersama per lagu.
+Batas terburuk (1500 lagu, tiap lagu 30 pasangan) kira-kira 1,6 juta karakter, hitungan kasar. Batas `localStorage` sekitar 5 juta karakter untuk seluruh data aplikasi.
+Ukuran gabungan semua kunci belum diukur, diukur di Phase 9. Kalau penuh, data tertua dipotong dulu.
 
-- "Hapus riwayat" di Pengaturan juga menghapus log, profil, riwayat rekomendasi, dan antrean.
+- "Hapus riwayat putar" di Pengaturan menghapus riwayat lama, log aktivitas, profil, dan cache lagu. Riwayat rekomendasi dan antrean ikut dihapus setelah Phase 7 menambahkannya.
 - Backup/Restore membawa log dan riwayat rekomendasi. Profil dan cache dibangun ulang.
 
 ## Performa
 
 - Request API: paling banyak 1 request radio per pergantian lagu, hanya saat antrean hampir habis.
-  Radio yang sudah diambil disimpan 24 jam.
+  Radio yang sudah diambil disimpan 24 jam. Request yang gagal diulang sekali (jadi paling banyak 2).
 - Penilaian 150 kandidat: perkiraan di bawah 5 ms. Belum diukur, diukur di Phase 9.
 - Simpan ke `localStorage` ditunda dan digabung (1-2 detik) supaya tidak menulis tiap detik.
 
@@ -164,7 +218,7 @@ Perkiraan total di bawah 1 MB (batas `localStorage` sekitar 5 MB). Kalau penuh, 
 | 2 | `docs/rekomendasi-arsitektur.md`, `lib/reco/types.ts`, `lib/reco/config.ts` |
 | 3 | `lib/reco/activity.ts` (+ test), hook di `MusicProvider.tsx`, batas riwayat di `storage.ts` |
 | 4 | `lib/reco/profile.ts` (+ test) |
-| 5 | `lib/reco/similarity.ts`, `lib/reco/score.ts`, `lib/reco/trackCache.ts` (+ test); hapus fallback `SEED_TRACKS` di `app/api/music/up-next` dan `home` |
+| 5 | `lib/reco/similarity.ts`, `lib/reco/score.ts`, `lib/reco/trackCache.ts`, `lib/reco/radio.ts`, `lib/reco/noFakeData.test.ts` (+ test); fallback `SEED_TRACKS` dihapus dari `app/api/music/up-next` dan `home`; `ChartsView.tsx` dan `MusicProvider.tsx` disesuaikan |
 | 6 | `lib/reco/antiRepeat.ts`, `lib/reco/shuffle.ts` (+ test); pilihan shuffle di pemutar |
 | 7 | `lib/reco/smartQueue.ts`, `lib/reco/queueStore.ts`; label antrean; rak Beranda |
 | 8 | test skenario di `lib/reco/*.test.ts`, klik-tes Playwright |

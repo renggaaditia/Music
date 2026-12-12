@@ -39,6 +39,8 @@ import {
   type ListeningSession,
 } from '@/lib/reco/activity';
 import { resetProfile } from '@/lib/reco/profile';
+import { fetchRadio } from '@/lib/reco/radio';
+import { clearTrackCache } from '@/lib/reco/trackCache';
 import type { PlaySource } from '@/lib/reco/types';
 import { resolveMetrolistTheme } from '@/lib/metrolist/theme';
 import {
@@ -681,15 +683,11 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       ) {
         radioFetchingRef.current = currentTrack.videoId;
         try {
-          const res = await fetch(
-            `/api/music/up-next?videoId=${encodeURIComponent(currentTrack.videoId)}&gl=${settings.region}`
-          );
-          const data = (await res.json()) as { tracks?: Track[] };
-          if (!cancelled && data.tracks && data.tracks.length > 0) {
-            markRadioTracks(data.tracks);
-            setQueueState((prev) =>
-              appendRadioContinuation(prev, data.tracks!, settings, 12)
-            );
+          // Cached for 24 h, retried once, never sample tracks (lib/reco/radio.ts)
+          const { tracks } = await fetchRadio(currentTrack, settings.region);
+          if (!cancelled && tracks.length > 0) {
+            markRadioTracks(tracks);
+            setQueueState((prev) => appendRadioContinuation(prev, tracks, settings, 12));
           }
         } catch {
           // ignore network errors for background radio fetch
@@ -1147,15 +1145,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       playTrack(track, [track]);
       showToast(`Starting radio from "${track.title}"`);
       try {
-        const res = await fetch(
-          `/api/music/up-next?videoId=${encodeURIComponent(track.videoId)}&gl=${settings.region}`
-        );
-        const data = (await res.json()) as { tracks?: Track[] };
-        if (data.tracks && data.tracks.length > 0) {
-          markRadioTracks(data.tracks);
-          setQueueState((prev) =>
-            appendRadioContinuation(prev, data.tracks!, settings, 20)
-          );
+        const { tracks } = await fetchRadio(track, settings.region);
+        if (tracks.length > 0) {
+          markRadioTracks(tracks);
+          setQueueState((prev) => appendRadioContinuation(prev, tracks, settings, 20));
         }
       } catch {
         // ignore
@@ -1383,6 +1376,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     saveHistory([]);
     clearActivityLog();
     resetProfile();
+    clearTrackCache();
     showToast('Listening history cleared');
   }, [showToast]);
 

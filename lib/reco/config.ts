@@ -60,6 +60,16 @@ export interface RecoConfig {
     addCount: number;
     seedTracks: number;
   };
+  scoring: {
+    /** A taste score at or above this counts as fully loved (about one like). */
+    fullAffinity: number;
+    /** How much each recent track counts when measuring similarity, newest first. */
+    recentWeights: number[];
+    /** A track not played for this long counts as half fresh again. */
+    freshHalfLifeMs: number;
+    /** How much sharing an artist with the track now playing counts as context. */
+    sameArtistContext: number;
+  };
   limits: {
     activityEvents: number;
     legacyHistoryTracks: number;
@@ -103,6 +113,12 @@ export const DEFAULT_RECO_CONFIG: RecoConfig = {
     addCount: 10,
     seedTracks: 3,
   },
+  scoring: {
+    fullAffinity: 3,
+    recentWeights: [1, 0.7, 0.5],
+    freshHalfLifeMs: 7 * DAY,
+    sameArtistContext: 0.7,
+  },
   limits: {
     activityEvents: 3000,
     legacyHistoryTracks: 500,
@@ -138,4 +154,33 @@ export const VERSION_WORDS = [
   'karaoke',
   'nightcore',
   '8d',
+  'mix',
+  // Indonesian upload titles
+  'akustik',
+  'lirik',
+  'video lirik',
+  'video klip',
+  'versi',
 ] as const;
+
+/**
+ * Version marks that make an upload by a different artist or channel still
+ * count as the same song (covers, remixes, speed edits, lyric re-uploads).
+ * Marks such as "live" or "official video" are left out on purpose: another
+ * artist can have a different song with the same title and one of those.
+ */
+export const DERIVATIVE_WORDS = [
+  'cover',
+  'remix',
+  'karaoke',
+  'nightcore',
+  'sped up',
+  'speed up',
+  'slowed',
+  'reverb',
+  '8d',
+  'lyrics',
+  'lyric video',
+  'lirik',
+  'video lirik',
+] as const satisfies readonly (typeof VERSION_WORDS)[number][];

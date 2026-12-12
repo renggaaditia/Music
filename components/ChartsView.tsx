@@ -13,7 +13,6 @@ import { useMusic } from './MusicProvider';
 import { TrackListSkeleton } from './Skeletons';
 import { TrackContextMenu } from './TrackContextMenu';
 import { formatDuration } from '@/lib/metrolist/lyrics';
-import { SEED_TRACKS } from '@/lib/metrolist/seed';
 import type { AlbumSummary, HomeShelfItem, Track } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
 
@@ -54,6 +53,7 @@ export function ChartsView() {
   const [items, setItems] = useState<HomeShelfItem[]>([]);
   const [newReleases, setNewReleases] = useState<AlbumSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const selected = CHART_QUERIES.find((c) => c.id === activeChart) || CHART_QUERIES[0];
@@ -67,18 +67,12 @@ export function ChartsView() {
         const res = await fetch(
           `/api/music/search?q=${encodeURIComponent(searchQuery)}&type=${searchType}&gl=${settings.region}`
         );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { results?: HomeShelfItem[] };
-        if (!cancelled) {
-          setItems(
-            data.results && data.results.length > 0
-              ? data.results
-              : SEED_TRACKS.map((t) => ({ ...t, kind: 'TRACK' as const }))
-          );
-        }
+        if (!cancelled) setItems(data.results ?? []);
       } catch {
-        if (!cancelled) {
-          setItems(SEED_TRACKS.map((t) => ({ ...t, kind: 'TRACK' as const })));
-        }
+        // No sample songs: an empty list shows the error state with a retry button
+        if (!cancelled) setItems([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -89,7 +83,7 @@ export function ChartsView() {
     return () => {
       cancelled = true;
     };
-  }, [activeChart, activeMood, settings.region]);
+  }, [activeChart, activeMood, settings.region, reloadKey]);
 
   // Fetch New Releases showcase albums for Explore
   useEffect(() => {
@@ -385,6 +379,19 @@ export function ChartsView() {
               </div>
             </section>
           )}
+        </div>
+      ) : items.length === 0 ? (
+        <div role="status" className="rounded-[14px] bg-[var(--m3-surface)] px-4 py-3 flex items-center gap-3">
+          <p className="flex-1 text-[13.5px] text-[#D4D4D8]">
+            Tangga lagu gagal dimuat. Cek koneksi internet, lalu coba lagi.
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="h-9 px-3.5 rounded-full bg-white text-black text-[13px] font-bold shrink-0 hover:bg-white/90 active:scale-95 transition"
+          >
+            Muat ulang
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">

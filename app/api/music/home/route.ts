@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SEED_TRACKS } from '@/lib/metrolist/seed';
 import type { HomeShelf, Track } from '@/lib/metrolist/types';
 import {
   getYTMusicClient,
@@ -88,17 +87,11 @@ export async function GET(req: NextRequest) {
       source: 'ytmusic-api',
     });
   } catch (error) {
-    console.error('Home API fallback triggered:', error);
-    return NextResponse.json({
-      shelves: [
-        {
-          id: 'fallback-essentials',
-          title: 'Essential Mixes',
-          items: SEED_TRACKS.map((t) => ({ ...t, kind: 'TRACK' as const })),
-        },
-      ],
-      quickPickCandidates: SEED_TRACKS,
-      source: 'fallback',
-    });
+    // No sample shelves: the page shows its error state with a retry button
+    console.error('Home API error:', error);
+    return NextResponse.json(
+      { shelves: [], quickPickCandidates: [], source: 'error', error: 'upstream_unavailable' },
+      { status: 502 }
+    );
   }
 }

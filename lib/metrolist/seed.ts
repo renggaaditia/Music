@@ -206,7 +206,8 @@ export function lockSettings(settings: PlayerSettings): PlayerSettings {
 
 /**
  * A fresh install starts empty: no listening history, liked songs, playlists
- * or searches. SEED_TRACKS stay only as offline fallback content.
+ * or searches. SEED_TRACKS are no longer shown anywhere; they stay only so
+ * LEGACY_SEED can recognise and remove the sample data older builds wrote.
  */
 export function createInitialSeedState(): {
   history: PlayEvent[];
