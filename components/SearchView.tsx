@@ -325,7 +325,9 @@ export function SearchView() {
   };
 
 
-  const renderTopResultCard = (topTrack: Track, queueContext: Track[]) => (
+  // A song picked from the results plays alone; auto-radio then fills the queue
+  // with screened picks, so other uploads of the same song do not follow it.
+  const renderTopResultCard = (topTrack: Track) => (
     <section data-testid="search-top-result" className="space-y-2.5">
       <h2 className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white">
         Top Result
@@ -345,7 +347,7 @@ export function SearchView() {
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => playTrack(topTrack, queueContext)}
+            onClick={() => playTrack(topTrack, [topTrack])}
             className="flex items-center gap-4 min-w-0 flex-1 text-left group"
           >
             <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl overflow-hidden shadow-lg">
@@ -378,7 +380,7 @@ export function SearchView() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => playTrack(topTrack, queueContext)}
+              onClick={() => playTrack(topTrack, [topTrack])}
               className="h-11 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-md hover:brightness-110 transition-all whitespace-nowrap shrink-0"
             >
               <Play className="w-4 h-4 fill-current" />
@@ -592,7 +594,7 @@ export function SearchView() {
           ) : (
             <>
               {sortedLocalTracks[0] &&
-                renderTopResultCard(sortedLocalTracks[0], sortedLocalTracks)}
+                renderTopResultCard(sortedLocalTracks[0])}
 
               {localResults.playlists.length > 0 && (
                 <section className="space-y-3">
@@ -651,7 +653,7 @@ export function SearchView() {
                         >
                           <button
                             type="button"
-                            onClick={() => playTrack(track, sortedLocalTracks)}
+                            onClick={() => playTrack(track, [track])}
                             className="flex items-center gap-3 min-w-0 flex-1 text-left"
                           >
                             <ArtworkImage
@@ -764,7 +766,7 @@ export function SearchView() {
         >
           {/* Featured Top Result Card */}
           {sortedOnlineTracks[0] &&
-            renderTopResultCard(sortedOnlineTracks[0], sortedOnlineTracks)}
+            renderTopResultCard(sortedOnlineTracks[0])}
 
           {/* Albums, Artists, Playlists Row */}
           {(results.artists.length > 0 ||
@@ -900,7 +902,7 @@ export function SearchView() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => playTrack(track, sortedOnlineTracks)}
+                        onClick={() => playTrack(track, [track])}
                         className="flex items-center gap-3 flex-1 min-w-0 text-left"
                       >
                         <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">

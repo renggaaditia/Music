@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CARD_ASPECT_IDS,
   artworkSourceForCanvas,
+  artworkSourcesForCanvas,
   cardFileName,
   cardFrame,
   fitSingleLine,
@@ -111,9 +112,9 @@ test('cardFileName is safe for any title', () => {
   assert.match(cardFileName('x'.repeat(200)), /^rmusic-lyrics-x{32}\.png$/);
 });
 
-test('artwork goes through the app image route so the canvas stays readable', () => {
+test('artwork goes through the app cover route so the canvas stays readable', () => {
   const src = artworkSourceForCanvas('https://i.ytimg.com/vi/abc/hqdefault.jpg');
-  assert.ok(src.startsWith('/_next/image?url='));
+  assert.ok(src.startsWith('/api/music/cover?url='));
   assert.ok(src.includes(encodeURIComponent('https://i.ytimg.com/vi/abc/hqdefault.jpg')));
   assert.equal(artworkSourceForCanvas('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
 });
@@ -123,4 +124,14 @@ test('only 4:3 YouTube thumbnails count as letterboxed', () => {
   assert.equal(isLetterboxedThumbnail('https://i.ytimg.com/vi/abc/maxresdefault.jpg'), false);
   assert.equal(isLetterboxedThumbnail('https://lh3.googleusercontent.com/x=w544'), false);
   assert.equal(isLetterboxedThumbnail(null), false);
+});
+
+test('cover falls back to the image route, then the original host', () => {
+  const url = 'https://lh3.googleusercontent.com/abc=w544-h544';
+  const list = artworkSourcesForCanvas(url);
+  assert.equal(list.length, 3);
+  assert.ok(list[0].startsWith('/api/music/cover?url='));
+  assert.ok(list[1].startsWith('/_next/image?url='));
+  assert.equal(list[2], url);
+  assert.deepEqual(artworkSourcesForCanvas('data:image/png;base64,AAAA'), ['data:image/png;base64,AAAA']);
 });

@@ -314,13 +314,27 @@ export function isLetterboxedThumbnail(url: string | null | undefined): boolean 
 
 /**
  * The canvas may only read pixels of an image from the same origin, or the export fails.
- * The app already serves covers through its own image route, so we go through it too.
+ * First choice: the app's own cover route. It does not depend on the hosting image
+ * optimizer, which can refuse requests when its monthly quota runs out.
  */
 export function artworkSourceForCanvas(url: string): string {
   if (/^https?:\/\//i.test(url)) {
-    return `/_next/image?url=${encodeURIComponent(url)}&w=384&q=80`;
+    return `/api/music/cover?url=${encodeURIComponent(url)}`;
   }
   return url;
+}
+
+/**
+ * Every address to try for the cover, best first: the app's cover route, the
+ * Next.js image route, then the original host with CORS (Google image hosts allow it).
+ */
+export function artworkSourcesForCanvas(url: string): string[] {
+  if (!/^https?:\/\//i.test(url)) return [url];
+  return [
+    artworkSourceForCanvas(url),
+    `/_next/image?url=${encodeURIComponent(url)}&w=384&q=80`,
+    url,
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -371,8 +385,7 @@ async function loadFonts(fontFamily: string): Promise<void> {
   }
 }
 
-export function loadArtwork(url: string | null | undefined, timeoutMs = 8000): Promise<HTMLImageElement | null> {
-  if (!url) return Promise.resolve(null);
+function loadOne(src: string, timeoutMs: number, cors: boolean): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     let done = false;
@@ -382,11 +395,23 @@ export function loadArtwork(url: string | null | undefined, timeoutMs = 8000): P
       resolve(value);
     };
     img.decoding = 'async';
+    if (cors) img.crossOrigin = 'anonymous';
     img.onload = () => finish(img.naturalWidth > 0 ? img : null);
     img.onerror = () => finish(null);
     setTimeout(() => finish(null), timeoutMs);
-    img.src = artworkSourceForCanvas(url);
+    img.src = src;
   });
+}
+
+/** Loads the cover from the first address that works, or null when none does. */
+export async function loadArtwork(url: string | null | undefined, timeoutMs = 8000): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  for (const src of artworkSourcesForCanvas(url)) {
+    const remote = /^https?:\/\//i.test(src);
+    const img = await loadOne(src, timeoutMs, remote);
+    if (img) return img;
+  }
+  return null;
 }
 
 /** The square part of the cover people see: centered, without the black bars of 4:3 thumbnails. */
