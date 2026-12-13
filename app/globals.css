@@ -120,6 +120,26 @@ body,
   height: 0;
 }
 
+/* The app behaves like a phone app: a long press must not select text or open the copy
+   toolbar. Only form fields stay selectable, so typing, selecting and pasting still work.
+   In the base layer, so a utility such as select-text can still switch it back on. */
+@layer base {
+  * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable='false']) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
 /* Custom sleek scrollbar */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
