@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fisherYates, smartShuffle, standardShuffle, type Rng } from './shuffle';
 import { DEFAULT_RECO_CONFIG, type RecoConfig } from './config';
-import { createQueueState, playTrackInQueue, toggleShuffleQueue } from '@/lib/metrolist/queue';
+import { createQueueState, playShuffledInQueue, playTrackInQueue, toggleShuffleQueue } from '@/lib/metrolist/queue';
 import type { Track } from '@/lib/metrolist/types';
 
 /** Small seeded generator so every run gives the same numbers. */
@@ -352,4 +352,36 @@ test('the first track after the playing one is not by the same artist when avoid
     assert.equal(out[0], current);
     assert.notEqual(out[1].artist, 'Artist A', `seed ${seed}`);
   }
+});
+
+test('playShuffledInQueue: shuffle goes on, every track once, the first of the order plays', () => {
+  const list = ['a', 'b', 'c', 'd', 'e'].map((t) => track(t));
+  const withTwin = [...list, list[1]];
+  const next = playShuffledInQueue(createQueueState(), withTwin, undefined, seeded(7));
+  assert.equal(next.shuffle, true);
+  assert.equal(next.currentIndex, 0);
+  assert.equal(next.queue.length, 5);
+  assert.deepEqual(new Set(next.queue.map((t) => t.videoId)), new Set(list.map((t) => t.videoId)));
+  assert.deepEqual(next.originalQueue.map((t) => t.videoId), list.map((t) => t.videoId));
+});
+
+test('playShuffledInQueue: uses the given strategy with no current track', () => {
+  const list = ['a', 'b', 'c'].map((t) => track(t));
+  let seenCurrent: Track | null | undefined;
+  const next = playShuffledInQueue(createQueueState(), list, (tracks, current) => {
+    seenCurrent = current;
+    return [...tracks].reverse();
+  });
+  assert.equal(seenCurrent, null);
+  assert.deepEqual(next.queue.map((t) => t.title), ['c', 'b', 'a']);
+});
+
+test('playShuffledInQueue: an empty list changes nothing, and turning shuffle off restores the list', () => {
+  const base = createQueueState();
+  assert.equal(playShuffledInQueue(base, []), base);
+  const list = ['a', 'b', 'c', 'd'].map((t) => track(t));
+  const on = playShuffledInQueue(base, list, undefined, seeded(3));
+  const off = toggleShuffleQueue(on);
+  assert.equal(off.shuffle, false);
+  assert.deepEqual(off.queue.map((t) => t.title), ['a', 'b', 'c', 'd']);
 });

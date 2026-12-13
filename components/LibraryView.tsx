@@ -69,6 +69,7 @@ export function LibraryView() {
     deletePlaylist,
     openDetail,
     playTrack,
+    playShuffled,
     currentTrack,
     settings,
     showToast,
@@ -686,10 +687,7 @@ export function LibraryView() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const idx = Math.floor(Math.random() * displayedLikedTracks.length);
-                    playTrack(displayedLikedTracks[idx], displayedLikedTracks);
-                  }}
+                  onClick={() => playShuffled(displayedLikedTracks)}
                   aria-label="Shuffle liked songs"
                   className="h-9 px-3.5 rounded-full metro-surface text-xs font-semibold text-slate-800 dark:text-white flex items-center gap-1.5"
                 >

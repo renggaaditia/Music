@@ -19,6 +19,7 @@ import {
   getCurrentTrack,
   insertPlayNext,
   playTrackInQueue,
+  playShuffledInQueue,
   removeFromQueue,
   reorderQueue,
   toggleShuffleQueue,
@@ -166,6 +167,8 @@ interface MusicContextValue {
 
   // Playback actions
   playTrack: (track: Track, contextQueue?: Track[]) => void;
+  /** The Shuffle button of a list: taste-aware shuffled order, shuffle on, first track plays. */
+  playShuffled: (tracks: Track[]) => void;
   play: () => void;
   pause: () => void;
   togglePlayPause: () => void;
@@ -1083,6 +1086,29 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
   }, [shuffleTracks, clearRecommended]);
 
+  const playShuffled = useCallback((tracks: Track[]) => {
+    const seen = new Set<string>();
+    const list = tracks.filter((t) => (seen.has(t.videoId) ? false : (seen.add(t.videoId), true)));
+    if (list.length === 0) return;
+    const order = shuffleTracks(list, null);
+    const first = order[0];
+    pendingSourceRef.current = 'user';
+    clearRecommended();
+    userPausedRef.current = false;
+    intendedPlayingRef.current = true;
+    bgRecoveryCountRef.current = 0;
+    setQueueState((prev) => playShuffledInQueue(prev, list, () => order));
+    setIsPlaying(true);
+    if (ytReadyRef.current && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.loadVideoById(first.videoId);
+        ytPlayerRef.current.playVideo();
+      } catch {
+        // ignore
+      }
+    }
+  }, [shuffleTracks, clearRecommended]);
+
   const play = useCallback(() => {
     if (!currentTrack) return;
     userPausedRef.current = false;
@@ -1714,6 +1740,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setSleepTimerEndOfTrack,
     resumePlaybackKeepAlive,
     playTrack,
+    playShuffled,
     play,
     pause,
     togglePlayPause,

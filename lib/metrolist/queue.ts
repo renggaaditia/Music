@@ -69,6 +69,24 @@ export function playTrackInQueue(
   };
 }
 
+/**
+ * The Shuffle button of a list (liked songs, a playlist, an album, a chart): the whole list is
+ * put in shuffled order, shuffle is switched on, and the first track of that order plays.
+ * Every track appears once. Switching shuffle off later restores the list as it was.
+ */
+export function playShuffledInQueue(
+  state: QueueState,
+  tracks: readonly Track[],
+  shuffle?: ShuffleStrategy,
+  rng: () => number = Math.random
+): QueueState {
+  const seen = new Set<string>();
+  const list = tracks.filter((t) => (seen.has(t.videoId) ? false : (seen.add(t.videoId), true)));
+  if (list.length === 0) return state;
+  const queue = shuffle ? shuffle(list, null) : standardShuffle(list, null, rng);
+  return { ...state, shuffle: true, originalQueue: list, queue, currentIndex: 0 };
+}
+
 export function insertPlayNext(state: QueueState, track: Track): QueueState {
   if (state.queue.length === 0 || state.currentIndex < 0) {
     return playTrackInQueue(state, track, [track]);

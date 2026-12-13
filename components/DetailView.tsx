@@ -47,6 +47,7 @@ export function DetailView() {
     updatePlaylistTags,
     removeTrackFromPlaylist,
     playTrack,
+    playShuffled,
     startRadio,
     currentTrack,
     settings,
@@ -310,12 +311,7 @@ export function DetailView() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const idx = Math.floor(
-                          Math.random() * userPlaylist.tracks.length
-                        );
-                        playTrack(userPlaylist.tracks[idx], userPlaylist.tracks);
-                      }}
+                      onClick={() => playShuffled(userPlaylist.tracks)}
                       className="h-11 px-5 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 hover:brightness-110 transition-all"
                     >
                       <Shuffle className="w-4 h-4" />
@@ -543,12 +539,7 @@ export function DetailView() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            const idx = Math.floor(
-                              Math.random() * remote.tracks.length
-                            );
-                            playTrack(remote.tracks[idx], remote.tracks);
-                          }}
+                          onClick={() => playShuffled(remote.tracks)}
                           className="h-11 px-5 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 hover:brightness-110 transition-all"
                         >
                           <Shuffle className="w-4 h-4" />

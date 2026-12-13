@@ -43,13 +43,8 @@ const MOOD_GENRE_TILES: MoodTile[] = [
   { id: 'jpop', label: 'J-Pop & Anime', query: 'jpop anime trending hits' },
 ];
 
-function pickChartStartIndex(length: number): number {
-  if (length <= 1) return 0;
-  return Math.floor(Math.random() * length);
-}
-
 export function ChartsView() {
-  const { settings, playTrack, currentTrack, openDetail } = useMusic();
+  const { settings, playTrack, playShuffled, currentTrack, openDetail } = useMusic();
   const [activeChart, setActiveChart] = useState(CHART_QUERIES[0].id);
   const [activeMood, setActiveMood] = useState<MoodTile | null>(null);
   const [items, setItems] = useState<HomeShelfItem[]>([]);
@@ -127,8 +122,7 @@ export function ChartsView() {
 
   const handleShuffleChart = () => {
     if (tracks.length === 0) return;
-    const idx = pickChartStartIndex(tracks.length);
-    playTrack(tracks[idx], tracks);
+    playShuffled(tracks);
   };
 
   return (
