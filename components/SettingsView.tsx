@@ -63,8 +63,8 @@ function Toggle({
       }`}
     >
       <span
-        className={`absolute top-[3px] left-[3px] w-[22px] h-[22px] rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-[18px]' : ''
+        className={`absolute top-[3px] left-[3px] w-[22px] h-[22px] rounded-full transition-transform ${
+          checked ? 'translate-x-[18px] bg-[var(--m3-on-primary-container)]' : 'bg-white'
         }`}
       />
     </button>

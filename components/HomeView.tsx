@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useMusic } from './MusicProvider';
 import { RmCheckCircle, RmGear, RmHeart, RmPlay, RmPlusCircle } from './RmIcons';
+import { RmLogoMark } from './RmLogo';
+import { NowPlayingBarsView } from './NowPlayingBars';
 import { useArtworkColor } from '@/lib/useArtworkColor';
 import { ArtworkImage } from './ArtworkImage';
 import { TrackContextMenu } from './TrackContextMenu';
@@ -140,8 +142,11 @@ function ContinueListeningCard({
           <ArtworkImage src={track.thumbnail} alt="" className="w-full h-full" rounded="" sizeHint="md" />
         </button>
         <div className="min-w-0 flex-1 flex flex-col">
-          <p className="text-[12.5px] font-semibold text-white/90 truncate">
-            {isCurrent ? 'Sedang diputar' : 'Lagu'} · {track.artist}
+          <p className="text-[12.5px] font-semibold text-white/90 flex items-center gap-1.5 min-w-0">
+            {isCurrent && <NowPlayingBarsView playing={isPlaying} className="text-white h-3 w-[11px]" label={null} />}
+            <span className="truncate">
+              {isCurrent ? 'Sedang diputar' : 'Lagu'} · {track.artist}
+            </span>
           </p>
           <p className="mt-1.5 text-[24px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white line-clamp-3">
             {track.title}
@@ -347,8 +352,7 @@ export function HomeView() {
     <div className="space-y-7 pb-8">
       {/* RMusic header: app icon, mood chips, settings */}
       <div className="flex items-center gap-2.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.png" alt="RMusic" width={34} height={34} className="w-[34px] h-[34px] rounded-[9px] shrink-0" />
+        <RmLogoMark className="w-[34px] h-[34px] shrink-0" />
         <div
           role="group"
           aria-label="Filter suasana"
@@ -364,7 +368,7 @@ export function HomeView() {
                 onClick={() => void handleSelectMood(chip.id, chip.query)}
                 className={`px-[15px] h-[34px] rounded-[17px] text-[13.5px] font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-[var(--m3-primary-container)] text-white'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                     : 'bg-[var(--m3-surface-high)] text-white hover:bg-white/[0.14]'
                 }`}
               >
@@ -439,6 +443,7 @@ export function HomeView() {
                         src={track.thumbnail}
                         alt={track.title}
                         className="w-12 h-12 rounded-xl shrink-0"
+                        nowPlaying={active}
                       />
                       <div className="min-w-0 flex-1">
                         <p
@@ -479,7 +484,7 @@ export function HomeView() {
               }}
               className="flex items-center gap-2.5 h-14 rounded-[10px] overflow-hidden bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-high)] text-left transition-colors active:opacity-80"
             >
-              <span className="w-14 h-14 shrink-0 flex items-center justify-center bg-[var(--m3-primary-container)] text-white">
+              <span className="w-14 h-14 shrink-0 flex items-center justify-center bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
                 <RmHeart className="w-6 h-6" />
               </span>
               <span className="flex-1 min-w-0 pr-2 text-[13px] font-bold leading-tight text-white line-clamp-2">
@@ -510,13 +515,7 @@ export function HomeView() {
                   >
                     {track.title}
                   </span>
-                  {active && isPlaying && (
-                    <span aria-label="Sedang diputar" className="mr-2.5 flex items-end gap-[2px] h-3.5 shrink-0">
-                      <i className="w-[3px] h-2 rounded-[1px] bg-[var(--m3-primary)]" />
-                      <i className="w-[3px] h-3.5 rounded-[1px] bg-[var(--m3-primary)]" />
-                      <i className="w-[3px] h-2.5 rounded-[1px] bg-[var(--m3-primary)]" />
-                    </span>
-                  )}
+                  {active && <NowPlayingBarsView playing={isPlaying} className="mr-3" />}
                 </button>
               );
             })}

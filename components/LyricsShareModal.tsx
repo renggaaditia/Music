@@ -1,96 +1,59 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Download, X } from 'lucide-react';
+import { Check, Copy, Download, Loader2, Share2, X } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
 import { useMusic } from './MusicProvider';
+import { RmLogoWordmark } from './RmLogo';
+import {
+  COVER_OPACITY,
+  CARD_ASPECT_IDS,
+  CARD_ASPECTS,
+  CARD_THEME_IDS,
+  CARD_THEMES,
+  DEFAULT_CARD_FONT,
+  blobToBase64,
+  canvasToPngBlob,
+  cardFileName,
+  cardFrame,
+  downloadBlob,
+  fitSingleLine,
+  layoutLyrics,
+  lyricsMinSize,
+  lyricsStartSize,
+  makeMeasure,
+  renderLyricsCard,
+  type CardAspect,
+  type CardTheme,
+} from '@/lib/share/lyricsCard';
+import {
+  canShareFiles,
+  copyText,
+  getNativeShare,
+  isNativeShell,
+  nativeErrorCode,
+} from '@/lib/share/nativeShare';
 import { cn } from '@/lib/utils';
 
-type CardAspect = '1:1' | '4:5' | '9:16';
-type CardTheme = 'artwork' | 'gradient' | 'dark' | 'paper' | 'glass';
+/** Widest the live preview gets, per card shape (the exported PNG is always 1080 px wide). */
+const PREVIEW_MAX_WIDTH: Record<CardAspect, number> = {
+  '1:1': 280,
+  '4:5': 252,
+  '9:16': 200,
+};
 
-const ASPECT_OPTIONS: Array<{
-  id: CardAspect;
-  label: string;
-  w: number;
-  h: number;
-  previewClass: string;
-}> = [
-  { id: '1:1', label: 'Square 1:1', w: 1080, h: 1080, previewClass: 'aspect-square max-w-[280px]' },
-  { id: '4:5', label: 'Portrait 4:5', w: 1080, h: 1350, previewClass: 'aspect-[4/5] max-w-[252px]' },
-  { id: '9:16', label: 'Story 9:16', w: 1080, h: 1920, previewClass: 'aspect-[9/16] max-w-[200px]' },
-];
+/** Indexes of the lines that go on the card: valid picks, or the first line if none are valid. */
+function activeLineIndices(selected: number[], total: number): number[] {
+  const valid = selected.filter((i) => i >= 0 && i < total);
+  if (valid.length > 0) return valid;
+  return total > 0 ? [0] : [];
+}
 
-const THEME_OPTIONS: Array<{
-  id: CardTheme;
-  label: string;
-  bgStart: string;
-  bgEnd: string;
-  textColor: string;
-  mutedColor: string;
-}> = [
-  {
-    id: 'artwork',
-    label: 'Artwork Blur',
-    bgStart: '#181424',
-    bgEnd: '#09090D',
-    textColor: '#FFFFFF',
-    mutedColor: 'rgba(255,255,255,0.72)',
-  },
-  {
-    id: 'gradient',
-    label: 'Deep Gradient',
-    bgStart: '#3B1D5E',
-    bgEnd: '#0F172A',
-    textColor: '#FFFFFF',
-    mutedColor: 'rgba(255,255,255,0.74)',
-  },
-  {
-    id: 'dark',
-    label: 'AMOLED Dark',
-    bgStart: '#0B0B0E',
-    bgEnd: '#000000',
-    textColor: '#FFFFFF',
-    mutedColor: 'rgba(255,255,255,0.62)',
-  },
-  {
-    id: 'paper',
-    label: 'Editorial Paper',
-    bgStart: '#F6F4EE',
-    bgEnd: '#EAE5DA',
-    textColor: '#141416',
-    mutedColor: 'rgba(20,20,22,0.62)',
-  },
-  {
-    id: 'glass',
-    label: 'Frosted Slate',
-    bgStart: '#1E293B',
-    bgEnd: '#0B1120',
-    textColor: '#F8FAFC',
-    mutedColor: 'rgba(248,250,252,0.68)',
-  },
-];
-
-function wrapCanvasText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width > maxWidth && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
+function pickLines(lines: string[], selected: number[]): string[] {
+  return activeLineIndices(selected, lines.length)
+    .sort((a, b) => a - b)
+    .map((i) => lines[i]);
 }
 
 interface LyricsShareModalProps {
@@ -99,7 +62,7 @@ interface LyricsShareModalProps {
 }
 
 export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
-  const { currentTrack, lyrics, showToast } = useMusic();
+  const { currentTrack, lyrics } = useMusic();
 
   const availableLines = useMemo(() => {
     if (lyrics?.lines && lyrics.lines.length > 0) {
@@ -126,20 +89,60 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
   const [aspect, setAspect] = useState<CardAspect>('4:5');
   const [theme, setTheme] = useState<CardTheme>('artwork');
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'share' | null>(null);
+  // Result of the last action, shown under the buttons. The dialog covers the app's
+  // own toast, so it reports here.
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+
+  const report = (text: string, ok = true) => {
+    setNotice({ text, ok });
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 6000);
+  };
+
+  const activeIndices = activeLineIndices(selectedIndices, availableLines.length);
+  const chosenLines = pickLines(availableLines, selectedIndices);
+
+  const trackTitle = currentTrack?.title ?? '';
+  const trackArtist = currentTrack?.artist ?? '';
+
+  // The preview is drawn from the same layout the PNG export uses, so line breaks,
+  // text size and spacing match what gets saved.
+  const preview = useMemo(() => {
+    if (!open || typeof document === 'undefined') return null;
+    const family = getComputedStyle(document.body).fontFamily || DEFAULT_CARD_FONT;
+    const frame = cardFrame(aspect);
+    const lines = pickLines(availableLines, selectedIndices);
+    const layout = layoutLyrics({
+      lines,
+      measure: makeMeasure(family, 700),
+      maxWidth: frame.lyricsWidth,
+      maxHeight: frame.lyricsHeight,
+      startSize: lyricsStartSize(frame, lines.length),
+      minSize: lyricsMinSize(frame),
+    });
+    const headerWidth = frame.lyricsWidth - frame.art - frame.artGap;
+    const titleMeasure = makeMeasure(family, 700);
+    const artistMeasure = makeMeasure(family, 500);
+    return {
+      frame,
+      layout,
+      title: fitSingleLine(trackTitle, (t) => titleMeasure(t, frame.titleSize), headerWidth),
+      artist: fitSingleLine(trackArtist, (t) => artistMeasure(t, frame.artistSize), headerWidth),
+    };
+  }, [open, aspect, availableLines, selectedIndices, trackTitle, trackArtist]);
 
   if (!currentTrack) return null;
-
-  const validIndices = selectedIndices.filter((i) => i >= 0 && i < availableLines.length);
-  const activeIndices =
-    validIndices.length > 0
-      ? validIndices
-      : availableLines.length > 0
-        ? [0]
-        : [];
-  const chosenLines = activeIndices
-    .slice()
-    .sort((a, b) => a - b)
-    .map((i) => availableLines[i]);
 
   const toggleLine = (idx: number) => {
     setSelectedIndices((prev) => {
@@ -155,127 +158,112 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
     });
   };
 
-  const activeTheme = THEME_OPTIONS.find((t) => t.id === theme) || THEME_OPTIONS[0];
-  const activeAspect = ASPECT_OPTIONS.find((a) => a.id === aspect) || ASPECT_OPTIONS[1];
+  const activeTheme = CARD_THEMES[theme];
+  const activeAspect = CARD_ASPECTS[aspect];
+  const cardTitle = `${currentTrack.title} · ${currentTrack.artist}`;
+  const webShareSupported = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const canShare = !!getNativeShare() || (!isNativeShell() && webShareSupported);
+
+  /** Draws the card at full size and returns the PNG. */
+  const buildCard = async () => {
+    const family = getComputedStyle(document.body).fontFamily || DEFAULT_CARD_FONT;
+    const { canvas, artworkDrawn } = await renderLyricsCard({
+      aspect,
+      theme,
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      lines: chosenLines,
+      artworkUrl: currentTrack.thumbnail,
+      fontFamily: family,
+    });
+    const blob = await canvasToPngBlob(canvas);
+    return { blob, artworkDrawn, fileName: cardFileName(currentTrack.title) };
+  };
 
   const handleCopyQuote = async () => {
-    const quoteText = `${chosenLines.map((l) => `“${l}”`).join('\n')}\n— ${currentTrack.title} · ${currentTrack.artist}`;
-    try {
-      await navigator.clipboard.writeText(quoteText);
-      setCopied(true);
-      showToast('Lyrics quote copied to clipboard');
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      showToast('Could not access clipboard');
+    const quoteText = `${chosenLines.map((l) => `“${l}”`).join('\n')}\n${cardTitle}`;
+    const ok = await copyText(quoteText);
+    if (!ok) {
+      report('Could not copy. Your browser blocked clipboard access.', false);
+      return;
     }
+    setCopied(true);
+    report('Lyrics copied as text');
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleDownloadPng = () => {
+  const handleDownloadPng = async () => {
+    if (busy) return;
+    setBusy('save');
+    let stage: 'draw' | 'save' = 'draw';
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = activeAspect.w;
-      canvas.height = activeAspect.h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      const { blob, artworkDrawn, fileName } = await buildCard();
+      const note = artworkDrawn ? '' : ' (cover could not load)';
+      stage = 'save';
 
-      // Background gradient
-      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grad.addColorStop(0, activeTheme.bgStart);
-      grad.addColorStop(1, activeTheme.bgEnd);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Subtle radial glow
-      const accentGlow = ctx.createRadialGradient(
-        canvas.width * 0.25,
-        canvas.height * 0.22,
-        40,
-        canvas.width * 0.25,
-        canvas.height * 0.22,
-        canvas.width * 0.85
-      );
-      accentGlow.addColorStop(
-        0,
-        theme === 'paper' ? 'rgba(225,29,72,0.09)' : 'rgba(244,63,94,0.22)'
-      );
-      accentGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = accentGlow;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const pad = 92;
-
-      // Top metadata header
-      ctx.fillStyle = activeTheme.textColor;
-      ctx.font = '700 42px system-ui, -apple-system, sans-serif';
-      ctx.fillText(currentTrack.title.slice(0, 34), pad, pad + 44);
-
-      ctx.fillStyle = activeTheme.mutedColor;
-      ctx.font = '500 30px system-ui, -apple-system, sans-serif';
-      ctx.fillText(currentTrack.artist.slice(0, 42), pad, pad + 90);
-
-      // Hairline divider
-      ctx.strokeStyle =
-        theme === 'paper' ? 'rgba(20,20,22,0.12)' : 'rgba(255,255,255,0.14)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pad, pad + 132);
-      ctx.lineTo(canvas.width - pad, pad + 132);
-      ctx.stroke();
-
-      // Main wrapped lyric lines
-      ctx.fillStyle = activeTheme.textColor;
-      const fontSize = chosenLines.length >= 4 ? 52 : 60;
-      const lineHeight = Math.round(fontSize * 1.32);
-      ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-
-      const renderedBlocks: string[] = [];
-      for (const rawLine of chosenLines) {
-        const wrapped = wrapCanvasText(ctx, rawLine, canvas.width - pad * 2);
-        renderedBlocks.push(...wrapped, '');
-      }
-      if (renderedBlocks[renderedBlocks.length - 1] === '') {
-        renderedBlocks.pop();
-      }
-
-      const totalBlockHeight = renderedBlocks.reduce(
-        (acc, line) => acc + (line === '' ? 20 : lineHeight),
-        0
-      );
-      let cursorY = Math.max(
-        pad + 220,
-        (canvas.height - totalBlockHeight) / 2 + fontSize * 0.45
-      );
-
-      for (const line of renderedBlocks) {
-        if (line === '') {
-          cursorY += 20;
-          continue;
+      const native = getNativeShare();
+      if (native) {
+        const base64 = await blobToBase64(blob);
+        try {
+          const saved = await native.saveImage({ base64, fileName });
+          report(`Saved to ${saved.location}${note}`);
+        } catch (error) {
+          if (nativeErrorCode(error) !== 'UNSUPPORTED') throw error;
+          // Older Android cannot save straight to the gallery: let the person pick where.
+          await native.shareImage({ base64, fileName, title: cardTitle });
+          report('Pick where to save the card');
         }
-        ctx.fillText(line, pad, cursorY);
-        cursorY += lineHeight;
+        return;
       }
 
-      // Clean Sonara signature footer
-      ctx.fillStyle = activeTheme.mutedColor;
-      ctx.font = '600 28px system-ui, -apple-system, sans-serif';
-      ctx.fillText('RMusic', pad, canvas.height - pad);
+      if (isNativeShell()) {
+        // The app is installed but older than the share plugin: its WebView cannot download files.
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (canShareFiles(file)) {
+          await navigator.share({ files: [file], title: cardTitle });
+        } else {
+          report('Saving needs the newest RMusic app. Install the latest APK.', false);
+        }
+        return;
+      }
 
-      const dataUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      const safeSlug = currentTrack.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, 32);
-      link.download = `sonara-lyrics-${safeSlug || 'card'}.png`;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast('Lyrics card saved as PNG');
-    } catch {
-      showToast('Could not export image card');
+      downloadBlob(blob, fileName);
+      report(`Card downloaded${note}`);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      report(stage === 'draw' ? 'Could not create the card image' : 'Could not save the card', false);
+    } finally {
+      setBusy(null);
     }
   };
+
+  const handleSharePng = async () => {
+    if (busy) return;
+    setBusy('share');
+    try {
+      const { blob, fileName } = await buildCard();
+      const native = getNativeShare();
+      if (native) {
+        await native.shareImage({ base64: await blobToBase64(blob), fileName, title: cardTitle });
+        return;
+      }
+      const file = new File([blob], fileName, { type: 'image/png' });
+      if (canShareFiles(file)) {
+        await navigator.share({ files: [file], title: cardTitle });
+        return;
+      }
+      report('Sharing is not available here. Use Download PNG.', false);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      report('Could not share the card', false);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Sizes in the preview are percentages of the card width, the same proportions as the PNG.
+  const cqw = (px: number) => `${((px / (preview?.frame.width ?? 1080)) * 100).toFixed(3)}cqw`;
 
   return (
     <AnimatePresence>
@@ -320,100 +308,187 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
 
             {/* Studio Body */}
             <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left: Live WYSIWYG Preview */}
+              {/* Left: live preview, drawn from the same layout as the PNG */}
               <div className="lg:col-span-6 flex flex-col items-center gap-4">
                 <div
                   data-testid="lyrics-share-card"
                   data-aspect={aspect}
                   data-theme={theme}
-                  className={cn(
-                    'relative w-full rounded-[24px] overflow-hidden shadow-2xl border border-white/15 flex flex-col justify-between p-6 transition-all duration-300',
-                    activeAspect.previewClass
-                  )}
+                  className="relative w-full overflow-hidden rounded-[24px] border border-white/15 shadow-2xl"
                   style={{
-                    background: `linear-gradient(145deg, ${activeTheme.bgStart}, ${activeTheme.bgEnd})`,
-                    color: activeTheme.textColor,
+                    maxWidth: PREVIEW_MAX_WIDTH[aspect],
+                    aspectRatio: `${activeAspect.width} / ${activeAspect.height}`,
+                    background: activeTheme.background,
+                    color: activeTheme.text,
+                    containerType: 'inline-size',
                   }}
                 >
-                  {theme === 'artwork' && currentTrack.thumbnail && (
+                  {activeTheme.blurredCover && currentTrack.thumbnail && (
                     <>
                       <img
                         src={currentTrack.thumbnail}
                         alt=""
                         aria-hidden="true"
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-55 pointer-events-none"
+                        className="absolute inset-0 w-full h-full object-cover scale-[1.45] pointer-events-none"
+                        style={{ filter: `blur(${cqw(40)})`, opacity: COVER_OPACITY }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/75 pointer-events-none" />
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{ background: activeTheme.scrim ?? undefined }}
+                      />
                     </>
                   )}
 
-                  {/* Card Header: Mini Artwork + Track Meta */}
-                  <div className="relative z-10 flex items-center gap-3">
-                    <ArtworkImage
-                      src={currentTrack.thumbnail}
-                      alt={currentTrack.title}
-                      className="w-11 h-11 shrink-0 shadow-md"
-                      rounded="rounded-xl"
-                      sizeHint="sm"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold truncate leading-tight">
-                        {currentTrack.title}
-                      </p>
-                      <p
-                        className="text-xs truncate mt-0.5"
-                        style={{ color: activeTheme.mutedColor }}
-                      >
-                        {currentTrack.artist}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Selected Lyric Lines */}
-                  <div className="relative z-10 my-auto py-5 space-y-2.5">
-                    {chosenLines.map((line, i) => (
-                      <p
-                        key={`preview-line-${i}`}
-                        className={cn(
-                          'font-bold tracking-tight leading-snug',
-                          chosenLines.length >= 4 ? 'text-[15px]' : 'text-[18px]'
-                        )}
-                      >
-                        {line}
-                      </p>
-                    ))}
-                  </div>
-
-                  {/* Footer Brand Mark */}
-                  <div className="relative z-10 flex items-center justify-between pt-2 border-t border-current/15">
-                    <span
-                      className="text-[11px] font-semibold tracking-wide"
-                      style={{ color: activeTheme.mutedColor }}
+                  {preview && (
+                    <div
+                      className="absolute inset-0 flex flex-col"
+                      style={{
+                        padding: `${cqw(preview.frame.safeTop)} ${cqw(preview.frame.padX)} ${cqw(preview.frame.safeBottom)}`,
+                      }}
                     >
-                      RMusic
-                    </span>
-                  </div>
+                      {/* Header: cover, title, artist */}
+                      <div
+                        className="flex items-center shrink-0"
+                        style={{ height: cqw(preview.frame.art), gap: cqw(preview.frame.artGap) }}
+                      >
+                        <div
+                          className="shrink-0 overflow-hidden"
+                          style={{
+                            width: cqw(preview.frame.art),
+                            height: cqw(preview.frame.art),
+                            borderRadius: cqw(preview.frame.artRadius),
+                          }}
+                        >
+                          <ArtworkImage
+                            src={currentTrack.thumbnail}
+                            alt={currentTrack.title}
+                            className="w-full h-full"
+                            rounded=""
+                            sizeHint="sm"
+                          />
+                        </div>
+                        <div
+                          className="min-w-0 flex flex-col justify-center"
+                          style={{ gap: cqw(preview.frame.textGap) }}
+                        >
+                          <p
+                            className="font-bold whitespace-nowrap"
+                            style={{
+                              fontSize: cqw(preview.frame.titleSize),
+                              lineHeight: cqw(preview.frame.titleLine),
+                            }}
+                          >
+                            {preview.title}
+                          </p>
+                          <p
+                            className="font-medium whitespace-nowrap"
+                            style={{
+                              fontSize: cqw(preview.frame.artistSize),
+                              lineHeight: cqw(preview.frame.artistLine),
+                              color: activeTheme.muted,
+                            }}
+                          >
+                            {preview.artist}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Selected lyric lines, centered in the room between header and footer */}
+                      <div
+                        className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden"
+                        style={{
+                          paddingTop: cqw(preview.frame.sectionGap),
+                          paddingBottom: cqw(preview.frame.sectionGap),
+                        }}
+                      >
+                        {preview.layout.blocks.map((block, i) => (
+                          <p
+                            key={`preview-line-${i}`}
+                            className="font-bold"
+                            style={{
+                              fontSize: cqw(preview.layout.size),
+                              lineHeight: cqw(preview.layout.lineHeight),
+                              marginTop: i > 0 ? cqw(preview.layout.gap) : 0,
+                            }}
+                          >
+                            {block.map((line, j) => (
+                              <span key={j} className="block whitespace-nowrap">
+                                {line}
+                              </span>
+                            ))}
+                          </p>
+                        ))}
+                      </div>
+
+                      {/* Footer: hairline and the logo in the tone that reads on this surface */}
+                      <div className="shrink-0">
+                        <div
+                          style={{
+                            height: cqw(2),
+                            background: activeTheme.divider,
+                            marginBottom: cqw(preview.frame.dividerGap - 2),
+                          }}
+                        />
+                        <div
+                          data-testid="lyrics-share-logo"
+                          data-tone={activeTheme.logoTone}
+                          style={{
+                            width: cqw(preview.frame.logoWidth),
+                            height: cqw(preview.frame.logoHeight),
+                          }}
+                        >
+                          <RmLogoWordmark
+                            tone={activeTheme.logoTone}
+                            label=""
+                            className="block w-full h-full"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Primary Export Controls */}
-                <div className="flex items-center gap-2.5 w-full max-w-[280px]">
+                {/* Export controls */}
+                <div className="flex items-center gap-2 w-full max-w-[340px]">
                   <button
                     type="button"
-                    onClick={handleDownloadPng}
-                    className="flex-1 h-11 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center justify-center gap-2 shadow-md hover:brightness-110 transition-all whitespace-nowrap"
+                    onClick={() => void handleDownloadPng()}
+                    disabled={busy !== null}
+                    className="flex-1 h-11 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center justify-center gap-2 shadow-md hover:brightness-110 transition-all whitespace-nowrap disabled:opacity-60"
                   >
-                    <Download className="w-4 h-4" />
+                    {busy === 'save' ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
                     <span>Download PNG</span>
                   </button>
+                  {canShare && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSharePng()}
+                      disabled={busy !== null}
+                      aria-label="Share card image"
+                      className="h-11 px-3.5 rounded-full metro-surface text-xs font-semibold text-slate-800 dark:text-white flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
+                    >
+                      {busy === 'share' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Share2 className="w-4 h-4" />
+                      )}
+                      <span>Share</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleCopyQuote()}
-                    className="h-11 px-4 rounded-full metro-surface text-xs font-semibold text-slate-800 dark:text-white flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                    title="Copy the chosen lines as text"
+                    className="h-11 px-3.5 rounded-full metro-surface text-xs font-semibold text-slate-800 dark:text-white flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     {copied ? (
                       <>
-                        <Check className="w-4 h-4 text-emerald-500" />
+                        <Check className="w-4 h-4 text-[var(--m3-primary)]" />
                         <span>Copied</span>
                       </>
                     ) : (
@@ -424,6 +499,20 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                     )}
                   </button>
                 </div>
+
+                <p
+                  role="status"
+                  aria-live="polite"
+                  data-testid="lyrics-share-notice"
+                  className={cn(
+                    'min-h-[1.25rem] max-w-[340px] text-center text-xs leading-5',
+                    notice && !notice.ok
+                      ? 'text-rose-400'
+                      : 'text-slate-500 dark:text-slate-300'
+                  )}
+                >
+                  {notice?.text}
+                </p>
               </div>
 
               {/* Right: Aspect Ratio, Theme & Line Picker */}
@@ -434,13 +523,13 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                     Card Ratio
                   </p>
                   <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-black/[0.05] dark:bg-white/[0.06]">
-                    {ASPECT_OPTIONS.map((opt) => {
-                      const active = aspect === opt.id;
+                    {CARD_ASPECT_IDS.map((id) => {
+                      const active = aspect === id;
                       return (
                         <button
-                          key={opt.id}
+                          key={id}
                           type="button"
-                          onClick={() => setAspect(opt.id)}
+                          onClick={() => setAspect(id)}
                           className={cn(
                             'h-9 rounded-xl text-xs font-semibold transition-all whitespace-nowrap',
                             active
@@ -448,7 +537,7 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                               : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                           )}
                         >
-                          {opt.label}
+                          {CARD_ASPECTS[id].label}
                         </button>
                       );
                     })}
@@ -461,13 +550,13 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                     Card Surface
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {THEME_OPTIONS.map((opt) => {
-                      const active = theme === opt.id;
+                    {CARD_THEME_IDS.map((id) => {
+                      const active = theme === id;
                       return (
                         <button
-                          key={opt.id}
+                          key={id}
                           type="button"
-                          onClick={() => setTheme(opt.id)}
+                          onClick={() => setTheme(id)}
                           className={cn(
                             'h-9 px-3.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0',
                             active
@@ -475,7 +564,7 @@ export function LyricsShareModal({ open, onClose }: LyricsShareModalProps) {
                               : 'metro-surface text-slate-700 dark:text-slate-200'
                           )}
                         >
-                          {opt.label}
+                          {CARD_THEMES[id].label}
                         </button>
                       );
                     })}

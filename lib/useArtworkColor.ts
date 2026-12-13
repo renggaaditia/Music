@@ -19,8 +19,8 @@ export interface ArtworkColors {
   c2: string;
 }
 
-/** Shown while the color loads, and when it cannot be read: dark RMusic blue */
-export const FALLBACK_ARTWORK_COLORS: ArtworkColors = { c1: '#1B2A4F', c2: '#0A0F1E' };
+/** Shown while the color loads, and when it cannot be read: dark RMusic green */
+export const FALLBACK_ARTWORK_COLORS: ArtworkColors = { c1: '#12301F', c2: '#08130D' };
 
 const cache = new Map<string, ArtworkColors>();
 

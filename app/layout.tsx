@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Figtree } from 'next/font/google';
 import './globals.css';
 
-// Figtree: geometric sans close to the Spotify look, used for headings and body
+// Figtree: a clean geometric sans, used for headings and body
 const figtreeDisplay = Figtree({
   subsets: ['latin'],
   weight: ['500', '600', '700', '800'],

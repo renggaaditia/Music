@@ -13,12 +13,12 @@
     --m3-surface: #FFFFFF;
     --m3-surface-high: #EDF0F7;
     --m3-border: rgba(15, 23, 42, 0.08);
-    --m3-primary: #1B5FC7;
+    --m3-primary: #067A35;
     --m3-on-primary: #FFFFFF;
-    --m3-primary-container: #D8E5FF;
-    --m3-on-primary-container: #001B3F;
-    --m3-primary-soft: rgba(27, 95, 199, 0.12);
-    --m3-ring: rgba(27, 95, 199, 0.35);
+    --m3-primary-container: #0AC957;
+    --m3-on-primary-container: #09090B;
+    --m3-primary-soft: rgba(6, 122, 53, 0.12);
+    --m3-ring: rgba(6, 122, 53, 0.4);
     --lyrics-neutral-active: #0F172A;
     --lyrics-neutral-inactive: rgba(15, 23, 42, 0.34);
     --lyrics-theme-inactive: rgba(15, 23, 42, 0.32);
@@ -31,12 +31,12 @@
     --m3-surface: #1A1A1E;
     --m3-surface-high: #232328;
     --m3-border: rgba(255, 255, 255, 0.07);
-    --m3-primary: #4A86FF;
-    --m3-on-primary: #FFFFFF;
-    --m3-primary-container: #0056FE;
-    --m3-on-primary-container: #FFFFFF;
-    --m3-primary-soft: rgba(74, 134, 255, 0.16);
-    --m3-ring: rgba(74, 134, 255, 0.55);
+    --m3-primary: #0AC957;
+    --m3-on-primary: #09090B;
+    --m3-primary-container: #0AC957;
+    --m3-on-primary-container: #09090B;
+    --m3-primary-soft: rgba(10, 201, 87, 0.16);
+    --m3-ring: rgba(10, 201, 87, 0.55);
     --lyrics-neutral-active: #F8FAFC;
     --lyrics-neutral-inactive: rgba(248, 250, 252, 0.34);
     --lyrics-theme-inactive: rgba(226, 232, 240, 0.32);
@@ -144,6 +144,75 @@ body,
     background: rgba(0, 0, 0, 0.22);
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Now-playing bars (components/NowPlayingBars.tsx).
+ * Three bars rise and fall while the song plays. Only transform is animated, so the
+ * work stays on the compositor. While paused the animation is held where it stopped,
+ * and with "reduce motion" on the bars stand still at fixed heights.
+ * ------------------------------------------------------------------------- */
+@keyframes rmEqBar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@layer components {
+  .rm-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    width: 13px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--m3-primary);
+  }
+  .rm-eq > i {
+    display: block;
+    flex: 1 1 0;
+    height: 100%;
+    border-radius: 1px;
+    background: currentColor;
+    transform-origin: 50% 100%;
+    animation: rmEqBar 0.9s ease-in-out infinite paused;
+  }
+  .rm-eq[data-playing='true'] > i {
+    animation-play-state: running;
+  }
+  /* Different speeds so the bars never move in step. The negative delays also set the
+     resting heights (medium, tall, medium-tall) a paused icon shows before it ever plays. */
+  .rm-eq > i:nth-child(1) {
+    animation-duration: 0.85s;
+    animation-delay: -0.19s;
+  }
+  .rm-eq > i:nth-child(2) {
+    animation-duration: 0.65s;
+    animation-delay: -0.325s;
+  }
+  .rm-eq > i:nth-child(3) {
+    animation-duration: 1.05s;
+    animation-delay: -0.3s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-eq > i {
+    animation: none;
+  }
+  .rm-eq > i:nth-child(1) {
+    transform: scaleY(0.57);
+  }
+  .rm-eq > i:nth-child(2) {
+    transform: scaleY(1);
+  }
+  .rm-eq > i:nth-child(3) {
+    transform: scaleY(0.71);
   }
 }
 

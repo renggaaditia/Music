@@ -660,6 +660,7 @@ export function SearchView() {
                               className="w-11 h-11 shrink-0"
                               rounded="rounded-xl"
                               sizeHint="sm"
+                              nowPlaying={active}
                             />
                             <div className="min-w-0 flex-1">
                               <p
@@ -907,16 +908,13 @@ export function SearchView() {
                             src={track.thumbnail}
                             alt={track.title}
                             className="w-full h-full"
+                            nowPlaying={active}
                           />
-                          <div
-                            className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${
-                              active
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100'
-                            }`}
-                          >
-                            <Play className="w-4 h-4 text-white fill-current" />
-                          </div>
+                          {!active && (
+                            <div className="absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity opacity-0 group-hover:opacity-100">
+                              <Play className="w-4 h-4 text-white fill-current" />
+                            </div>
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p

@@ -729,6 +729,7 @@ export function LibraryView() {
                         className="w-11 h-11"
                         rounded="rounded-xl"
                         sizeHint="sm"
+                        nowPlaying={active}
                       />
                       <div className="min-w-0 flex-1">
                         <p
@@ -804,6 +805,7 @@ export function LibraryView() {
                         className="w-11 h-11"
                         rounded="rounded-xl"
                         sizeHint="sm"
+                        nowPlaying={active}
                       />
                       <div className="min-w-0 flex-1">
                         <p

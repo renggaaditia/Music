@@ -4,6 +4,7 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { ArtworkImage } from './ArtworkImage';
 import { useMusic } from './MusicProvider';
+import { RmLogoMark } from './RmLogo';
 import {
   RmChevronLeft,
   RmExplore,
@@ -63,10 +64,9 @@ export function MobileTopBar() {
             openDetail(null);
           }}
           aria-label="Ke Beranda"
-          className="shrink-0 rounded-[9px]"
+          className="shrink-0 rounded-full"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.png" alt="" width={34} height={34} className="w-[34px] h-[34px] rounded-[9px]" />
+          <RmLogoMark label="" className="w-[34px] h-[34px]" />
         </button>
       )}
 

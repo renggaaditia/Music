@@ -565,6 +565,7 @@ export function NowPlayingSheet() {
                                 className="w-11 h-11"
                                 rounded="rounded-xl"
                                 sizeHint="sm"
+                                nowPlaying={isCurrent}
                               />
                               <div className="min-w-0 flex-1">
                                 <p

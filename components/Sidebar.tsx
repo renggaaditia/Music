@@ -11,6 +11,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useMusic } from './MusicProvider';
+import { RmLogoWordmark } from './RmLogo';
 import type { NavTab } from '@/lib/metrolist/types';
 import { cn } from '@/lib/utils';
 
@@ -43,9 +44,10 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 text-left"
+            aria-label="RMusic, ke Beranda"
+            className="shrink-0 text-left rounded-md"
           >
-            RMusic
+            <RmLogoWordmark label="" className="h-8 w-auto" />
           </button>
         </div>
 

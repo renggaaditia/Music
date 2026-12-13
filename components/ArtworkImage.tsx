@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Music2 } from 'lucide-react';
+import { NowPlayingBars } from './NowPlayingBars';
 import { cn } from '@/lib/utils';
 
 interface ArtworkImageProps {
@@ -10,6 +11,8 @@ interface ArtworkImageProps {
   className?: string;
   rounded?: string;
   sizeHint?: 'sm' | 'md' | 'lg';
+  /** True for the song that is playing now: covers the cover with moving bars. */
+  nowPlaying?: boolean;
 }
 
 export function ArtworkImage({
@@ -18,6 +21,7 @@ export function ArtworkImage({
   className,
   rounded = 'rounded-xl',
   sizeHint = 'md',
+  nowPlaying = false,
 }: ArtworkImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -65,6 +69,12 @@ export function ArtworkImage({
             isLetterboxedYtThumb && 'scale-[1.35]'
           )}
         />
+      )}
+
+      {nowPlaying && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55">
+          <NowPlayingBars />
+        </div>
       )}
     </div>
   );

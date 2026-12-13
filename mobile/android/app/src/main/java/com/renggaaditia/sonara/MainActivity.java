@@ -27,6 +27,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Native plugin for the media notification and background playback.
         registerPlugin(SonaraMediaPlugin.class);
+        // Saves and shares the lyrics card image (the WebView cannot download files).
+        registerPlugin(RMusicSharePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

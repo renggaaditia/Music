@@ -41,46 +41,28 @@ interface AccentPalette {
  * Default seed matches Metrolist's DefaultThemeColor (Material Blue 0xFF4285F4).
  */
 export const METROLIST_ACCENT_PALETTES: Record<AccentPreset, AccentPalette> = {
-  // RMusic brand blue from the logo (#0056FE). Fills use the logo blue with white
-  // text (5.6:1); blue text and icons use a lighter tint (5.8:1 on the background).
+  // RMusic brand green from the logo (#0AC957). Fills use the logo green with near-black
+  // text (9.0:1, white would only reach 2.2:1). On the dark surfaces the same green works
+  // as text and icon color (7.1:1 to 9.0:1). Light mode uses a deeper green for text and
+  // keeps the logo green for fills.
   rmusic: {
-    label: 'RMusic Blue',
-    swatch: '#0056FE',
+    label: 'RMusic Green',
+    swatch: '#0AC957',
     dark: {
-      primary: '#4A86FF',
-      onPrimary: '#FFFFFF',
-      primaryContainer: '#0056FE',
-      onPrimaryContainer: '#FFFFFF',
-      primarySoft: 'rgba(74, 134, 255, 0.16)',
-      ring: 'rgba(74, 134, 255, 0.55)',
+      primary: '#0AC957',
+      onPrimary: '#09090B',
+      primaryContainer: '#0AC957',
+      onPrimaryContainer: '#09090B',
+      primarySoft: 'rgba(10, 201, 87, 0.16)',
+      ring: 'rgba(10, 201, 87, 0.55)',
     },
     light: {
-      primary: '#0B5FD1',
+      primary: '#067A35',
       onPrimary: '#FFFFFF',
-      primaryContainer: '#0056FE',
-      onPrimaryContainer: '#FFFFFF',
-      primarySoft: 'rgba(11, 95, 209, 0.12)',
-      ring: 'rgba(11, 95, 209, 0.4)',
-    },
-  },
-  spotify: {
-    label: 'Spotify Green',
-    swatch: '#1ED760',
-    dark: {
-      primary: '#1ED760',
-      onPrimary: '#000000',
-      primaryContainer: '#1ED760',
-      onPrimaryContainer: '#000000',
-      primarySoft: 'rgba(30, 215, 96, 0.14)',
-      ring: 'rgba(30, 215, 96, 0.45)',
-    },
-    light: {
-      primary: '#1DB954',
-      onPrimary: '#000000',
-      primaryContainer: '#1DB954',
-      onPrimaryContainer: '#000000',
-      primarySoft: 'rgba(29, 185, 84, 0.12)',
-      ring: 'rgba(29, 185, 84, 0.35)',
+      primaryContainer: '#0AC957',
+      onPrimaryContainer: '#09090B',
+      primarySoft: 'rgba(6, 122, 53, 0.12)',
+      ring: 'rgba(6, 122, 53, 0.4)',
     },
   },
   metrolist: {
